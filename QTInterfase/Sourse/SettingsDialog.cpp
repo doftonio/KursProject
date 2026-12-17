@@ -1,22 +1,25 @@
 #include "../headers/SettingsDialog.h"
 #include "../headers/UiHelpers.h"
 #include "../../Headers/EnumUtils.h"
+#include "../../Exeptions/AppException.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QLabel>
 #include <QPushButton>
+#include <QFileDialog>
+#include <QMessageBox>
 
-SettingsDialog::SettingsDialog(ThemeManager& themeRef, QWidget* parent)
-    : QDialog(parent), themeManager(themeRef) {
+SettingsDialog::SettingsDialog(ThemeManager& themeRef, Storage& storageRef, QWidget* parent)
+    : QDialog(parent), themeManager(themeRef), storage(storageRef) {
     buildUi();
     syncFromTheme();
 }
 
 void SettingsDialog::buildUi() {
     setWindowTitle("Настройки программы");
-    setMinimumWidth(460);
+    setMinimumWidth(480);
 
     auto* mainLayout = makeOwned<QVBoxLayout>(this);
     mainLayout->setSpacing(12);
@@ -49,8 +52,16 @@ void SettingsDialog::buildUi() {
     formLayout->addRow("Масштаб шрифта:", fontScaleCombo);
     formLayout->addRow("Геометрия рамок:", roundedCheck);
 
+    auto* backupGroup = makeOwned<QGroupBox>("Управление данными и резервными копиями", this);
+    auto* backupLayout = makeOwned<QHBoxLayout>(backupGroup);
+    auto* backupHint = makeOwned<QLabel>("Восстановление базы данных из ранее сохранённого каталога резервной копии:", this);
+    backupHint->setWordWrap(true);
+    auto* restoreBackupBtn = makeOwned<QPushButton>("Загрузить резервную копию...", this);
+    backupLayout->addWidget(backupHint, 1);
+    backupLayout->addWidget(restoreBackupBtn);
+
     auto* hintLabel = makeOwned<QLabel>(
-        "Все изменения применяются мгновенно и автоматически сохраняются в файле конфигурации.",
+        "Все изменения внешнего вида применяются мгновенно и автоматически сохраняются в файле конфигурации.",
         this
     );
     hintLabel->setWordWrap(true);
@@ -68,10 +79,12 @@ void SettingsDialog::buildUi() {
     connect(paletteCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SettingsDialog::onPaletteChanged);
     connect(fontScaleCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SettingsDialog::onFontScaleChanged);
     connect(roundedCheck, &QCheckBox::toggled, this, &SettingsDialog::onRoundedToggled);
+    connect(restoreBackupBtn, &QPushButton::clicked, this, &SettingsDialog::onRestoreBackup);
     connect(resetBtn, &QPushButton::clicked, this, &SettingsDialog::onResetDefaults);
     connect(closeBtn, &QPushButton::clicked, this, &QDialog::accept);
 
     mainLayout->addWidget(appearanceGroup);
+    mainLayout->addWidget(backupGroup);
     mainLayout->addWidget(hintLabel);
     mainLayout->addLayout(buttonsLayout);
 }
@@ -124,6 +137,35 @@ void SettingsDialog::onRoundedToggled(bool checked) {
         return;
     }
     themeManager.setRoundedCorners(checked);
+}
+
+void SettingsDialog::onRestoreBackup() {
+    QString folder = QFileDialog::getExistingDirectory(
+        this,
+        "Выберите папку резервной копии базы данных",
+        getLastSaveDirectory()
+    );
+    if (folder.isEmpty()) {
+        return;
+    }
+
+    if (auto confirm = QMessageBox::question(
+            this,
+            "Загрузка резервной копии",
+            "Текущие данные заказов, клиентов, работников и склада будут заменены данными из выбранной резервной копии.\nПродолжить?",
+            QMessageBox::Yes | QMessageBox::No
+        ); confirm != QMessageBox::Yes) {
+        return;
+    }
+
+    try {
+        storage.restoreDatabase(folder);
+        rememberSaveDirectory(folder);
+        emit databaseRestored();
+        QMessageBox::information(this, "Восстановление завершено", "База данных успешно загружена из резервной копии.");
+    } catch (const AppException& ex) {
+        QMessageBox::critical(this, "Ошибка загрузки резервной копии", QString::fromStdString(ex.what()));
+    }
 }
 
 void SettingsDialog::onResetDefaults() {

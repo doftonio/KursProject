@@ -5,10 +5,12 @@
 #include "../../Exeptions/AppException.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
+#include <QFormLayout>
 #include <QHeaderView>
 #include <QMessageBox>
-#include <QGroupBox>
-#include <QPushButton>
+#include <QDialog>
+#include <QComboBox>
+#include <QFrame>
 
 WorkersTab::WorkersTab(Storage& storageRef, QWidget* parent)
     : QWidget(parent), storage(storageRef) {
@@ -45,52 +47,64 @@ QString WorkersTab::parseSpecFromLabel(const QString& label) {
 
 void WorkersTab::buildUi() {
     auto* mainLayout = makeOwned<QVBoxLayout>(this);
+    mainLayout->setContentsMargins(0, 0, 0, 0);
+    mainLayout->setSpacing(0);
 
+    auto* actionBar = makeOwned<QWidget>(this);
+    auto* barLayout = makeOwned<QHBoxLayout>(actionBar);
+    barLayout->setContentsMargins(10, 8, 10, 8);
+    barLayout->setSpacing(8);
+
+    auto* addBtn = makeOwned<QPushButton>("Добавить работника", actionBar);
+    addBtn->setObjectName("primaryBtn");
+    removeBtn = makeOwned<QPushButton>("Удалить выбранного", actionBar);
+    removeBtn->setObjectName("dangerBtn");
+
+    barLayout->addWidget(addBtn);
+    barLayout->addWidget(removeBtn);
+    barLayout->addStretch(1);
+
+    auto* divider = makeOwned<QFrame>(this);
+    divider->setFrameShape(QFrame::HLine);
+    divider->setFrameShadow(QFrame::Sunken);
+
+    auto* contentLayout = makeOwned<QVBoxLayout>();
+    contentLayout->setContentsMargins(0, 6, 0, 0);
+    contentLayout->setSpacing(6);
+
+    auto* filterRow = makeOwned<QHBoxLayout>();
+    filterRow->setContentsMargins(10, 0, 10, 0);
     searchEdit = makeOwned<QLineEdit>(this);
     searchEdit->setPlaceholderText("Поиск работника по ФИО, телефону или профилю...");
-    mainLayout->addWidget(searchEdit);
+    filterRow->addWidget(searchEdit, 1);
 
     workersTable = makeOwned<QTableWidget>(this);
     workersTable->setColumnCount(5);
     workersTable->setHorizontalHeaderLabels({"ID", "ФИО работника", "Телефон", "Профиль", "Активных заказов"});
     workersTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    workersTable->verticalHeader()->setVisible(false);
     workersTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     workersTable->setAlternatingRowColors(true);
     workersTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     workersTable->setSelectionMode(QAbstractItemView::SingleSelection);
     workersTable->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
-    mainLayout->addWidget(workersTable, 1);
 
-    auto* addGroup = makeOwned<QGroupBox>("Приём нового работника", this);
-    auto* addLayout = makeOwned<QHBoxLayout>(addGroup);
-    nameEdit = makeOwned<QLineEdit>(this);
-    nameEdit->setPlaceholderText("ФИО работника");
-    phoneEdit = makeOwned<QLineEdit>(this);
-    InputValidator::setupPhoneMask(phoneEdit);
-    addSpecCombo = makeOwned<QComboBox>(this);
-    addSpecCombo->addItem("Компьютерная техника", "Computer");
-    addSpecCombo->addItem("Бытовая техника", "Household");
-    addSpecCombo->addItem("Радиоэлектроника", "Electronics");
-    auto* addBtn = makeOwned<QPushButton>("Добавить работника", this);
-    addBtn->setObjectName("primaryBtn");
+    contentLayout->addLayout(filterRow);
+    contentLayout->addWidget(workersTable, 1);
 
-    addLayout->addWidget(nameEdit, 3);
-    addLayout->addWidget(phoneEdit, 2);
-    addLayout->addWidget(addSpecCombo, 2);
-    addLayout->addWidget(addBtn);
-    mainLayout->addWidget(addGroup);
-
-    auto* bottomLayout = makeOwned<QHBoxLayout>();
-    auto* removeBtn = makeOwned<QPushButton>("Удалить выбранного", this);
-    removeBtn->setObjectName("dangerBtn");
-    bottomLayout->addWidget(removeBtn);
-    bottomLayout->addStretch(1);
-    mainLayout->addLayout(bottomLayout);
+    mainLayout->addWidget(actionBar);
+    mainLayout->addWidget(divider);
+    mainLayout->addLayout(contentLayout, 1);
 
     connect(searchEdit, &QLineEdit::textChanged, this, &WorkersTab::onSearchChanged);
+    connect(workersTable, &QTableWidget::itemSelectionChanged, this, [this]() { updateSelectionButtons(); });
     connect(workersTable, &QTableWidget::cellChanged, this, &WorkersTab::onWorkerCellChanged);
     connect(addBtn, &QPushButton::clicked, this, &WorkersTab::onAddWorker);
     connect(removeBtn, &QPushButton::clicked, this, &WorkersTab::onRemoveWorker);
+}
+
+void WorkersTab::updateSelectionButtons() {
+    removeBtn->setEnabled(getSelectedWorkerId() > 0);
 }
 
 void WorkersTab::refreshTable() {
@@ -117,7 +131,9 @@ void WorkersTab::refreshTable() {
         workersTable->setItem(row, 3, specItem);
         workersTable->setItem(row, 4, activeItem);
     }
+    workersTable->clearSelection();
     populatingTable = false;
+    updateSelectionButtons();
 }
 
 unsigned int WorkersTab::getSelectedWorkerId() const {
@@ -134,14 +150,50 @@ void WorkersTab::onSearchChanged(const QString&) {
 }
 
 void WorkersTab::onAddWorker() {
-    try {
-        QString spec = addSpecCombo->currentData().toString();
-        storage.addMaster(nameEdit->text(), phoneEdit->text(), spec);
-        nameEdit->clear();
-        phoneEdit->clear();
+    QDialog dlg(this);
+    dlg.setWindowTitle("Приём нового работника");
+    dlg.setMinimumWidth(420);
+
+    QVBoxLayout layout(&dlg);
+    QFormLayout form;
+
+    auto* nameEdit = makeOwned<QLineEdit>(&dlg);
+    nameEdit->setPlaceholderText("ФИО работника");
+
+    auto* phoneEdit = makeOwned<QLineEdit>(&dlg);
+    InputValidator::setupPhoneMask(phoneEdit);
+
+    auto* specCombo = makeOwned<QComboBox>(&dlg);
+    specCombo->addItem("Компьютерная техника", "Computer");
+    specCombo->addItem("Бытовая техника", "Household");
+    specCombo->addItem("Радиоэлектроника", "Electronics");
+
+    form.addRow("ФИО работника *:", nameEdit);
+    form.addRow("Телефон *:", phoneEdit);
+    form.addRow("Профиль *:", specCombo);
+    layout.addLayout(&form);
+
+    QHBoxLayout btnRow;
+    auto* saveBtn = makeOwned<QPushButton>("Добавить", &dlg);
+    saveBtn->setObjectName("primaryBtn");
+    auto* cancelBtn = makeOwned<QPushButton>("Отмена", &dlg);
+    btnRow.addStretch(1);
+    btnRow.addWidget(saveBtn);
+    btnRow.addWidget(cancelBtn);
+    layout.addLayout(&btnRow);
+
+    connect(cancelBtn, &QPushButton::clicked, &dlg, &QDialog::reject);
+    connect(saveBtn, &QPushButton::clicked, &dlg, [this, &dlg, nameEdit, phoneEdit, specCombo]() {
+        try {
+            storage.addMaster(nameEdit->text(), phoneEdit->text(), specCombo->currentData().toString());
+            dlg.accept();
+        } catch (const AppException& ex) {
+            QMessageBox::warning(&dlg, "Ошибка добавления работника", QString::fromStdString(ex.what()));
+        }
+    });
+
+    if (dlg.exec() == QDialog::Accepted) {
         refreshTable();
-    } catch (const AppException& ex) {
-        QMessageBox::warning(this, "Ошибка добавления работника", QString::fromStdString(ex.what()));
     }
 }
 
@@ -171,7 +223,6 @@ void WorkersTab::onWorkerCellChanged(int row, int) {
 void WorkersTab::onRemoveWorker() {
     unsigned int selectedId = getSelectedWorkerId();
     if (selectedId == 0) {
-        QMessageBox::information(this, "Выбор работника", "Выберите работника в таблице для удаления.");
         return;
     }
     const Master* m = storage.findMasterById(selectedId);

@@ -1,5 +1,6 @@
 #include "../headers/OrderDialog.h"
 #include "../headers/QuickClientDialog.h"
+#include "../headers/QrPreviewDialog.h"
 #include "../headers/UiHelpers.h"
 #include "../../Headers/WorkshopSearchService.h"
 #include "../../Headers/WorkshopReportService.h"
@@ -17,8 +18,6 @@
 #include <QPrinter>
 #include <QTextDocument>
 #include <QStyle>
-#include <QPalette>
-#include <QColor>
 
 namespace {
     QString mapWorkerSpecRu(const QString& spec) {
@@ -55,23 +54,11 @@ void OrderDialog::markFieldLocked(QWidget* widget) {
         return;
     }
     widget->setProperty("lockedField", true);
-    QPalette pal = widget->palette();
-    const QColor mutedGray("#7A869A");
-    pal.setColor(QPalette::Active, QPalette::Text, mutedGray);
-    pal.setColor(QPalette::Inactive, QPalette::Text, mutedGray);
-    pal.setColor(QPalette::Disabled, QPalette::Text, mutedGray);
-    pal.setColor(QPalette::Active, QPalette::WindowText, mutedGray);
-    pal.setColor(QPalette::Inactive, QPalette::WindowText, mutedGray);
-    pal.setColor(QPalette::Disabled, QPalette::WindowText, mutedGray);
-    pal.setColor(QPalette::Active, QPalette::ButtonText, mutedGray);
-    pal.setColor(QPalette::Inactive, QPalette::ButtonText, mutedGray);
-    pal.setColor(QPalette::Disabled, QPalette::ButtonText, mutedGray);
-    widget->setPalette(pal);
-
     if (QStyle* widgetStyle = widget->style(); widgetStyle != nullptr) {
         widgetStyle->unpolish(widget);
         widgetStyle->polish(widget);
     }
+    widget->update();
 }
 
 QFrame* OrderDialog::createSectionOverlay(QWidget* targetGroup) {
@@ -191,6 +178,7 @@ void OrderDialog::buildUi() {
     panels.usedParts->setColumnCount(5);
     panels.usedParts->setHorizontalHeaderLabels({"ID", "Наименование", "Кол-во", "Цена (BYN)", "Сумма (BYN)"});
     panels.usedParts->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    panels.usedParts->verticalHeader()->setVisible(false);
     panels.usedParts->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     panels.usedParts->setAlternatingRowColors(true);
     panels.usedParts->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -203,6 +191,8 @@ void OrderDialog::buildUi() {
     auto* bottomRow = makeOwned<QHBoxLayout>();
     totalCostLabel = makeOwned<QLabel>("Итоговая стоимость: 0.00 BYN", this);
     totalCostLabel->setObjectName("totalHighlight");
+    qrBtn = makeOwned<QPushButton>("QR-код заказа", this);
+    qrBtn->setEnabled(editMode);
     receiptBtn = makeOwned<QPushButton>("Квитанция приёма (PDF)", this);
     receiptBtn->setEnabled(editMode);
     saveBtn = makeOwned<QPushButton>("Сохранить", this);
@@ -210,6 +200,7 @@ void OrderDialog::buildUi() {
     auto* cancelBtn = makeOwned<QPushButton>("Закрыть", this);
 
     bottomRow->addWidget(totalCostLabel, 1);
+    bottomRow->addWidget(qrBtn);
     bottomRow->addWidget(receiptBtn);
     bottomRow->addWidget(saveBtn);
     bottomRow->addWidget(cancelBtn);
@@ -247,6 +238,7 @@ void OrderDialog::buildUi() {
     connect(addNoteBtn, &QPushButton::clicked, this, &OrderDialog::onAddNote);
     connect(reservePartBtn, &QPushButton::clicked, this, &OrderDialog::onReservePart);
     connect(returnPartBtn, &QPushButton::clicked, this, &OrderDialog::onReturnPart);
+    connect(qrBtn, &QPushButton::clicked, this, &OrderDialog::onShowQr);
     connect(receiptBtn, &QPushButton::clicked, this, &OrderDialog::onExportReceipt);
     connect(saveBtn, &QPushButton::clicked, this, &OrderDialog::onSave);
     connect(cancelBtn, &QPushButton::clicked, this, &QDialog::reject);
@@ -478,21 +470,33 @@ void OrderDialog::onReturnPart() {
     }
 }
 
+void OrderDialog::onShowQr() {
+    if (!editMode) {
+        return;
+    }
+    if (const Order* order = storage.findOrderById(orderId); order != nullptr) {
+        QrPreviewDialog dlg(*order, this);
+        dlg.exec();
+    }
+}
+
 void OrderDialog::onExportReceipt() {
     if (!editMode) {
         return;
     }
     try {
         const auto html = WorkshopReportService::generateAcceptanceReceiptHtml(storage, orderId);
+        const auto defaultPath = buildDefaultSavePath(QString("Заказ_%1_Квитанция_приема.pdf").arg(orderId));
         const auto fileName = QFileDialog::getSaveFileName(
             this,
             "Сохранить приёмную квитанцию в PDF",
-            QString("Заказ_%1_Квитанция_приема.pdf").arg(orderId),
+            defaultPath,
             "PDF-документы (*.pdf)"
         );
         if (fileName.isEmpty()) {
             return;
         }
+        rememberSaveDirectory(fileName);
         QPrinter printer(QPrinter::HighResolution);
         printer.setOutputFormat(QPrinter::PdfFormat);
         printer.setOutputFileName(fileName);
@@ -551,6 +555,7 @@ void OrderDialog::saveNewOrder() {
         ); answer == QMessageBox::Yes) {
         orderId = created.getId();
         editMode = true;
+        qrBtn->setEnabled(true);
         receiptBtn->setEnabled(true);
         onExportReceipt();
     }

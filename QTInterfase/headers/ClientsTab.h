@@ -12,18 +12,17 @@ class ClientsTab : public QWidget {
 private:
     Storage& storage;
     unsigned int lastAddedClientId = 0;
+    bool populatingTable = false;
 
     QLineEdit* searchEdit;
     QTableWidget* clientsTable;
-    QLineEdit* nameEdit;
-    QLineEdit* phoneEdit;
-    QLineEdit* noteEdit;
 
     void buildUi();
 
 private slots:
     void onSearchChanged(const QString& text);
     void onAddClient();
+    void onClientCellChanged(int row, int column);
 
 public:
     explicit ClientsTab(Storage& storageRef, QWidget* parent = nullptr);

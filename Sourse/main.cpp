@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QMessageBox>
+#include <QIcon>
 #include "../QTInterfase/headers/MainWindow.h"
 #include "../QTInterfase/headers/ThemeManager.h"
 #include "../Headers/ConsoleUI.h"
@@ -29,6 +30,7 @@ int main(int argc, char* argv[]) {
     }
 
     QApplication app(argc, argv);
+    QApplication::setWindowIcon(QIcon(":/app_icon.png"));
     try {
         ThemeManager themeManager;
         themeManager.loadAndApply();

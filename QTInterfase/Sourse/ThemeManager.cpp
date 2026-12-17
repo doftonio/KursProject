@@ -93,7 +93,9 @@ ThemePaletteColors ThemeManager::resolveColors() const {
             "#262D3D",
             "#323B4F",
             accentColor.name(),
-            hoverColor.name()
+            hoverColor.name(),
+            "#2C3444",
+            "#252C3B"
         };
     }
     return {
@@ -105,7 +107,9 @@ ThemePaletteColors ThemeManager::resolveColors() const {
         "#FFFFFF",
         "#E2E8F0",
         accentColor.name(),
-        hoverColor.name()
+        hoverColor.name(),
+        "#DCE2EC",
+        "#DCE3EE"
     };
 }
 
@@ -126,11 +130,11 @@ void ThemeManager::applyPalette() const {
     bool isNight = (mode == ThemeMode::Night);
     QPalette pal;
 
-    QColor windowBg = isNight ? QColor("#12151C") : QColor("#F4F6F9");
+    QColor windowBg = isNight ? QColor("#252C3B") : QColor("#DCE3EE");
     QColor surfaceBg = isNight ? QColor("#1B202B") : QColor("#FFFFFF");
     QColor altRowBg = isNight ? QColor("#222836") : QColor("#F8FAFC");
     QColor textPrimary = isNight ? QColor("#E2E8F0") : QColor("#1E293B");
-    QColor textDisabled = isNight ? QColor("#64748B") : QColor("#94A3B8");
+    QColor lockedBg = isNight ? QColor("#2C3444") : QColor("#DCE2EC");
     QColor buttonBg = isNight ? QColor("#262D3D") : QColor("#E2E8F0");
     QColor accent = resolveAccentColor(isNight);
 
@@ -146,8 +150,11 @@ void ThemeManager::applyPalette() const {
     pal.setColor(QPalette::BrightText, Qt::white);
     pal.setColor(QPalette::Highlight, accent);
     pal.setColor(QPalette::HighlightedText, Qt::white);
-    pal.setColor(QPalette::Disabled, QPalette::Text, textDisabled);
-    pal.setColor(QPalette::Disabled, QPalette::ButtonText, textDisabled);
+    pal.setColor(QPalette::Disabled, QPalette::Base, lockedBg);
+    pal.setColor(QPalette::Disabled, QPalette::Button, lockedBg);
+    pal.setColor(QPalette::Disabled, QPalette::Text, textPrimary);
+    pal.setColor(QPalette::Disabled, QPalette::ButtonText, textPrimary);
+    pal.setColor(QPalette::Disabled, QPalette::WindowText, textPrimary);
 
     QApplication::setPalette(pal);
 }
@@ -162,7 +169,7 @@ QString ThemeManager::buildStyleSheet() const {
     int fontPt = resolveFontPoints();
     int radius = roundedCorners ? 6 : 2;
 
-    return QString(R"(QTabWidget::pane { border: 1px solid %3; border-radius: %4px; background-color: %1; top: -1px; }QTabBar::tab { background-color: %7; color: %2; border: 1px solid %3; border-bottom: none; border-top-left-radius: %4px; border-top-right-radius: %4px; padding: 7px 16px; margin-right: 3px; font-weight: 600; }QTabBar::tab:selected { background-color: %5; color: #FFFFFF; border-color: %5; }QTabBar::tab:hover:!selected { background-color: %8; }QGroupBox { border: 1px solid %3; border-radius: %4px; margin-top: 12px; padding-top: 10px; font-weight: bold; }QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; padding: 0 6px; color: %5; }QLineEdit, QTextEdit, QComboBox, QSpinBox, QDoubleSpinBox { background-color: %6; color: %2; border: 1px solid %3; border-radius: %4px; padding: 5px 8px; selection-background-color: %5; selection-color: #FFFFFF; }QLineEdit:focus, QTextEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border: 2px solid %5; }QLineEdit[lockedField="true"], QLineEdit[lockedField="true"]:disabled, QTextEdit[lockedField="true"], QTextEdit[lockedField="true"]:disabled, QComboBox[lockedField="true"], QComboBox[lockedField="true"]:disabled, QSpinBox[lockedField="true"], QSpinBox[lockedField="true"]:disabled, QDoubleSpinBox[lockedField="true"], QDoubleSpinBox[lockedField="true"]:disabled, QCheckBox[lockedField="true"], QCheckBox[lockedField="true"]:disabled { color: #7A869A; }QComboBox::drop-down { border: none; width: 22px; }QComboBox QAbstractItemView { background-color: %6; color: %2; border: 1px solid %3; selection-background-color: %5; selection-color: #FFFFFF; }QPushButton { background-color: %7; color: %2; border: 1px solid %3; border-radius: %4px; padding: 6px 12px; font-weight: 600; }QPushButton:hover { background-color: %8; border-color: %5; }QPushButton:pressed { background-color: %5; color: #FFFFFF; }QPushButton:disabled { opacity: 0.45; }QPushButton#primaryBtn { background-color: %5; color: #FFFFFF; border: 1px solid %5; }QPushButton#primaryBtn:hover { background-color: %9; border-color: %9; }QPushButton#dangerBtn { border: 1px solid #DC2626; color: #DC2626; }QPushButton#dangerBtn:hover { background-color: #DC2626; color: #FFFFFF; }QTableWidget { background-color: %6; alternate-background-color: %10; color: %2; gridline-color: %3; border: 1px solid %3; border-radius: %4px; selection-background-color: %5; selection-color: #FFFFFF; }QHeaderView::section { background-color: %7; color: %2; padding: 6px; border: none; border-bottom: 2px solid %5; border-right: 1px solid %3; font-weight: bold; }QCheckBox { spacing: 7px; color: %2; }QCheckBox::indicator { width: 17px; height: 17px; border: 1px solid %3; border-radius: 4px; background-color: %6; }QCheckBox::indicator:hover { border: 1px solid %5; }QCheckBox::indicator:checked { background-color: %5; border-color: %5; image: url("%12"); }QLabel#statsBadge { background-color: %6; border: 1px solid %5; border-radius: %4px; padding: 5px 10px; font-weight: bold; color: %5; }QLabel#archiveNotice { background-color: %6; border: 1px solid %3; border-radius: %4px; padding: 5px 10px; font-weight: 600; }QLabel#totalHighlight { font-size: %11pt; font-weight: bold; color: %5; }QFrame#themeBar { background-color: %6; border: 1px solid %3; border-radius: %4px; }QFrame#lockedOverlay { background-color: rgba(120, 130, 145, 115); border: 1px dashed %3; border-radius: %4px; })").arg(c.windowBg)
+    return QString(R"(QMainWindow, QWidget#mainCentral { background-color: %14; } QTabWidget::pane, QFrame#mainStackPane { border: 1px solid %3; border-top-right-radius: %4px; border-bottom-left-radius: %4px; border-bottom-right-radius: %4px; background-color: %1; }QTabBar::tab { background-color: %7; color: %2; border: 1px solid %3; border-bottom: none; border-top-left-radius: %4px; border-top-right-radius: %4px; padding: 7px 16px; margin-right: 3px; font-weight: 600; }QTabBar::tab:selected { background-color: %5; color: #FFFFFF; border-color: %5; }QTabBar::tab:hover:!selected { background-color: %8; }QGroupBox { border: 1px solid %3; border-radius: %4px; margin-top: 12px; padding-top: 10px; font-weight: bold; }QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; padding: 0 6px; color: %5; }QLineEdit, QTextEdit, QComboBox, QSpinBox, QDoubleSpinBox { background-color: %6; color: %2; border: 1px solid %3; border-radius: %4px; padding: 5px 8px; selection-background-color: %5; selection-color: #FFFFFF; }QLineEdit:focus, QTextEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border: 2px solid %5; }QLineEdit[lockedField="true"], QLineEdit[lockedField="true"]:disabled, QLineEdit:disabled, QLineEdit:read-only, QTextEdit[lockedField="true"], QTextEdit[lockedField="true"]:disabled, QTextEdit:disabled, QTextEdit:read-only, QComboBox[lockedField="true"], QComboBox[lockedField="true"]:disabled, QComboBox:disabled, QSpinBox[lockedField="true"], QSpinBox[lockedField="true"]:disabled, QSpinBox:disabled, QSpinBox:read-only, QDoubleSpinBox[lockedField="true"], QDoubleSpinBox[lockedField="true"]:disabled, QDoubleSpinBox:disabled, QDoubleSpinBox:read-only { background-color: %13; color: %2; } QCheckBox[lockedField="true"], QCheckBox[lockedField="true"]:disabled, QCheckBox:disabled { background-color: %13; color: %2; border: 1px solid %3; border-radius: %4px; padding: 4px 8px; } QCheckBox[lockedField="true"]::indicator, QCheckBox:disabled::indicator { background-color: %13; }QComboBox::drop-down { border: none; width: 22px; }QComboBox QAbstractItemView { background-color: %6; color: %2; border: 1px solid %3; selection-background-color: %5; selection-color: #FFFFFF; }QPushButton { background-color: %7; color: %2; border: 1px solid %3; border-radius: %4px; padding: 6px 12px; font-weight: 600; }QPushButton:hover { background-color: %8; border-color: %5; }QPushButton:pressed { background-color: %5; color: #FFFFFF; }QPushButton:disabled { background-color: %13; color: #8A94A6; border: 1px solid %3; }QPushButton#primaryBtn { background-color: %5; color: #FFFFFF; border: 1px solid %5; }QPushButton#primaryBtn:hover { background-color: %9; border-color: %9; }QPushButton#dangerBtn { border: 1px solid #DC2626; color: #DC2626; }QPushButton#dangerBtn:hover { background-color: #DC2626; color: #FFFFFF; }QTableWidget { background-color: %6; alternate-background-color: %10; color: %2; gridline-color: %3; border: none; border-top: 1px solid %3; border-radius: 0px; selection-background-color: %5; selection-color: #FFFFFF; }QHeaderView::section { background-color: %7; color: %2; padding: 6px; border: none; border-bottom: 2px solid %5; border-right: 1px solid %3; font-weight: bold; }QCheckBox { spacing: 7px; color: %2; }QCheckBox::indicator { width: 17px; height: 17px; border: 1px solid %3; border-radius: 4px; background-color: %6; }QCheckBox::indicator:hover { border: 1px solid %5; }QCheckBox::indicator:checked { background-color: %5; border-color: %5; image: url("%12"); }QLabel#statsBadge { background-color: %6; border: 1px solid %5; border-radius: %4px; padding: 5px 10px; font-weight: bold; color: %5; }QLabel#archiveNotice { background-color: %6; border: 1px solid %3; border-radius: %4px; padding: 5px 10px; font-weight: 600; }QLabel#totalHighlight { font-size: %11pt; font-weight: bold; color: %5; }QFrame#themeBar { background-color: %6; border: 1px solid %3; border-radius: %4px; } QPushButton#cornerLeftBtn { background-color: %7; color: %2; border: 1px solid %3; border-top-left-radius: 14px; border-bottom-left-radius: 14px; border-top-right-radius: 0px; border-bottom-right-radius: 0px; padding: 6px 14px; font-weight: 600; } QPushButton#cornerLeftBtn:hover { background-color: %8; border-color: %5; } QPushButton#cornerLeftBtn:pressed { background-color: %5; color: #FFFFFF; } QPushButton#cornerRightBtn { background-color: %7; color: %2; border: 1px solid %3; border-left: none; border-top-left-radius: 0px; border-bottom-left-radius: 0px; border-top-right-radius: 14px; border-bottom-right-radius: 14px; padding: 6px 14px; font-weight: 600; } QPushButton#cornerRightBtn:hover { background-color: %8; border-left: 1px solid %5; border-color: %5; } QPushButton#cornerRightBtn:pressed { background-color: %5; color: #FFFFFF; }QFrame#lockedOverlay { background-color: rgba(120, 130, 145, 115); border: 1px dashed %3; border-radius: %4px; })").arg(c.windowBg)
     .arg(c.text)
     .arg(c.border)
     .arg(radius)
@@ -173,7 +180,9 @@ QString ThemeManager::buildStyleSheet() const {
     .arg(c.accentHover)
     .arg(c.altBg)
     .arg(fontPt + 2)
-    .arg(cachedCheckmarkUrl);
+    .arg(cachedCheckmarkUrl)
+    .arg(c.lockedBg)
+    .arg(c.outerBg);
 }
 
 void ThemeManager::apply(bool updateFont) const {

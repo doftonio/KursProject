@@ -52,6 +52,7 @@ public:
     Master* selectLeastLoadedMaster(const QString& category);
 
     Client& addClient(const QString& name, const QString& phone, const QString& note = "");
+    void updateClientDetails(unsigned int clientId, const QString& name, const QString& phone, const QString& note);
     Master& addMaster(const QString& name, const QString& phone, const QString& specialization);
     void updateMasterSpecialization(unsigned int masterId, const QString& newSpecialization);
     void updateMasterDetails(unsigned int masterId, const QString& name, const QString& phone, const QString& specialization);
@@ -59,6 +60,8 @@ public:
 
     SparePart& addPart(const QString& sku, const QString& name, int quantity, double price);
     void restockPart(unsigned int partId, int addCount);
+    void updatePartDetails(unsigned int partId, const QString& name, int quantity, double price);
+    void removePart(unsigned int partId);
 
     Order& addOrder(unsigned int clientId, unsigned int masterId, std::unique_ptr<Device> device, double laborCost);
     void changeOrderStatus(unsigned int orderId, OrderStatus newStatus);

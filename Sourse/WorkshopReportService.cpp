@@ -1,4 +1,5 @@
 #include "../Headers/WorkshopReportService.h"
+#include "../Headers/QrCodeGenerator.h"
 #include "../Exeptions/EntityNotFoundException.h"
 #include <QDateTime>
 
@@ -89,8 +90,15 @@ QString WorkshopReportService::generateAcceptanceReceiptHtml(const Storage& stor
         ".signs td { border: none; padding: 6px 4px; width: 50%; }"
         ".tear { border-top: 1px dashed #666; margin-top: 18px; padding-top: 8px; font-size: 9pt; }"
         "</style></head><body>"
-        "<h1>ПРИЁМНАЯ КВИТАНЦИЯ №%1</h1>"
-        "<p class='sub'>Акт приёма-передачи оборудования на диагностику и ремонт (Экземпляр Заказчика)</p>"
+        "<table style='border:none;margin:0 0 8px 0;'><tr>"
+        "<td style='border:none;padding:0;vertical-align:middle;'>"
+        "<h1 style='text-align:left;margin:0 0 4px 0;'>ПРИЁМНАЯ КВИТАНЦИЯ №%1</h1>"
+        "<p class='sub' style='text-align:left;margin:0;'>Акт приёма-передачи оборудования на диагностику и ремонт (Экземпляр Заказчика)</p>"
+        "</td>"
+        "<td style='border:none;padding:0;width:110px;text-align:right;vertical-align:top;'>"
+        "<img src='%16' width='96' height='96' alt='QR'/><br>"
+        "<span style='font-size:7.5pt;color:#555;'>Код заказа №%1</span>"
+        "</td></tr></table>"
         "<table>"
         "<tr><th>Дата и время приёма заказа</th><td>%2</td></tr>"
         "<tr><th>Заказчик (ФИО)</th><td>%3</td></tr>"
@@ -134,7 +142,8 @@ QString WorkshopReportService::generateAcceptanceReceiptHtml(const Storage& stor
     .arg(estimatedWork, 0, 'f', 2)
     .arg(order->getLaborCost(), 0, 'f', 2)
     .arg(ctx.complexityFactor, 0, 'f', 2)
-    .arg(noteBlock);
+    .arg(noteBlock)
+    .arg(QrCodeGenerator::renderPngDataUri(QrCodeGenerator::buildOrderQrPayload(*order), 4, 2));
 }
 
 QString WorkshopReportService::generateWarrantyActHtml(const Storage& storage, unsigned int orderId) {
@@ -164,7 +173,13 @@ QString WorkshopReportService::generateWarrantyActHtml(const Storage& storage, u
         "table { width: 100%; border-collapse: collapse; margin-top: 10px; }"
         "th, td { border: 1px solid #333; padding: 6px; text-align: left; }"
         "</style></head><body>"
-        "<h1>РАСЧЁТНО-ГАРАНТИЙНЫЙ АКТ ВЫПОЛНЕННЫХ РАБОТ №%1</h1>"
+        "<table style='border:none;margin:0 0 8px 0;'><tr>"
+        "<td style='border:none;padding:0;vertical-align:middle;'>"
+        "<h1 style='text-align:left;margin:0;'>РАСЧЁТНО-ГАРАНТИЙНЫЙ АКТ ВЫПОЛНЕННЫХ РАБОТ №%1</h1>"
+        "</td>"
+        "<td style='border:none;padding:0;width:110px;text-align:right;vertical-align:top;'>"
+        "<img src='%19' width='96' height='96' alt='QR'/>"
+        "</td></tr></table>"
         "<p><b>Дата приёма:</b> %2</p>"
         "<p><b>Текущий статус:</b> %3</p>"
         "<p><b>Заказчик:</b> %4 (%5)</p>"
@@ -202,7 +217,8 @@ QString WorkshopReportService::generateWarrantyActHtml(const Storage& storage, u
     .arg(order->getLaborCost(), 0, 'f', 2)
     .arg(ctx.complexityFactor, 0, 'f', 2)
     .arg(order->calculatePartsCost(), 0, 'f', 2)
-    .arg(order->calculateTotalCost(), 0, 'f', 2);
+    .arg(order->calculateTotalCost(), 0, 'f', 2)
+    .arg(QrCodeGenerator::renderPngDataUri(QrCodeGenerator::buildOrderQrPayload(*order), 4, 2));
 }
 
 PerformanceReport WorkshopReportService::generatePerformanceReport(const Storage& storage, const QDate& from, const QDate& to) {

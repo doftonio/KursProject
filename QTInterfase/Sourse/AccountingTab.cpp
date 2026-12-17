@@ -1,5 +1,7 @@
 #include "../headers/AccountingTab.h"
 #include "../headers/UiHelpers.h"
+#include "../../Headers/CsvService.h"
+#include <QFileDialog>
 #include "../../Exeptions/AppException.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -44,6 +46,8 @@ void AccountingTab::buildUi() {
     paramsLayout->addWidget(pieceworkShareSpin);
     paramsLayout->addWidget(applyParamsBtn);
     paramsLayout->addStretch(1);
+    auto* exportCsvBtn = makeOwned<QPushButton>("Экспорт CSV...", this);
+    paramsLayout->addWidget(exportCsvBtn);
 
     payrollTable = makeOwned<QTableWidget>(this);
     payrollTable->setColumnCount(7);
@@ -51,6 +55,7 @@ void AccountingTab::buildUi() {
         "ID", "ФИО работника", "Должность / Профиль", "Оклад", "Сдельно", "Ставка", "Итого к выплате"
     });
     payrollTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    payrollTable->verticalHeader()->setVisible(false);
     payrollTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     payrollTable->setAlternatingRowColors(true);
     payrollTable->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -85,9 +90,12 @@ void AccountingTab::buildUi() {
 
     connect(applyParamsBtn, &QPushButton::clicked, this, &AccountingTab::onApplyPayrollParams);
     connect(payrollTable, &QTableWidget::cellChanged, this, &AccountingTab::onPayrollCellChanged);
+    connect(exportCsvBtn, &QPushButton::clicked, this, &AccountingTab::onExportCsv);
 
     mainLayout->addWidget(paramsGroup);
     mainLayout->addWidget(payrollTable, 1);
+    chartWidget = makeOwned<AccountingChartWidget>(this);
+    mainLayout->addWidget(chartWidget);
     mainLayout->addWidget(summaryGroup);
 }
 
@@ -109,6 +117,13 @@ void AccountingTab::refreshSummaryOnly() {
         netIncomeLabel->setStyleSheet("color: #DC2626;");
     } else {
         netIncomeLabel->setStyleSheet("color: #059669;");
+    }
+    if (chartWidget != nullptr) {
+        std::vector<Master> mastersVec;
+        for (const auto& m : storage.getMasters()) {
+            mastersVec.push_back(m);
+        }
+        chartWidget->setData(sum, mastersVec);
     }
 }
 
@@ -204,5 +219,25 @@ void AccountingTab::onPayrollCellChanged(int row, int) {
     } catch (const AppException& ex) {
         QMessageBox::warning(this, "Ошибка сохранения строки", QString::fromStdString(ex.what()));
         refreshAccounting();
+    }
+}
+
+void AccountingTab::onExportCsv() {
+    const QString defaultPath = buildDefaultSavePath("Бухгалтерия_отчет.csv");
+    const QString fileName = QFileDialog::getSaveFileName(
+        this,
+        "Экспорт отчёта бухгалтерии в CSV",
+        defaultPath,
+        "Таблицы CSV (*.csv)"
+    );
+    if (fileName.isEmpty()) {
+        return;
+    }
+    rememberSaveDirectory(fileName);
+    try {
+        CsvService::exportAccountingCsv(storage, ledger, fileName);
+        QMessageBox::information(this, "Экспорт завершён", "Финансовый отчёт и ведомость сохранены в файл CSV.");
+    } catch (const AppException& ex) {
+        QMessageBox::warning(this, "Ошибка экспорта", QString::fromStdString(ex.what()));
     }
 }

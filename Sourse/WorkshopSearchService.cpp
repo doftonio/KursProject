@@ -1,4 +1,5 @@
 #include "../Headers/WorkshopSearchService.h"
+#include "../Headers/QrCodeGenerator.h"
 #include <algorithm>
 #include <ranges>
 
@@ -17,7 +18,8 @@ namespace {
             clientMatch = c->getName().contains(trimmedQuery, Qt::CaseInsensitive) ||
                           c->getPhone().contains(trimmedQuery, Qt::CaseInsensitive);
         }
-        bool idMatch = QString::number(order.getId()) == trimmedQuery;
+        const unsigned int qrOrderId = QrCodeGenerator::parseOrderIdFromQrPayload(trimmedQuery);
+        bool idMatch = (QString::number(order.getId()) == trimmedQuery) || (qrOrderId > 0 && order.getId() == qrOrderId);
         return deviceMatch || clientMatch || idMatch;
     }
 }

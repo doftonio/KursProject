@@ -34,6 +34,8 @@ struct ThemePaletteColors {
     QString btnHover;
     QString accent;
     QString accentHover;
+    QString lockedBg;
+    QString outerBg;
 };
 
 class ThemeManager {

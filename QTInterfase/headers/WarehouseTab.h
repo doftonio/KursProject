@@ -5,29 +5,34 @@
 #include <QWidget>
 #include <QTableWidget>
 #include <QLineEdit>
-#include <QSpinBox>
-#include <QDoubleSpinBox>
+#include <QCheckBox>
+#include <QPushButton>
 
 class WarehouseTab : public QWidget {
     Q_OBJECT
 
 private:
     Storage& storage;
+    bool populatingTable = false;
 
     QLineEdit* searchEdit;
+    QCheckBox* lowStockOnlyCheck;
     QTableWidget* partsTable;
-    QLineEdit* skuEdit;
-    QLineEdit* nameEdit;
-    QSpinBox* qtySpin;
-    QDoubleSpinBox* priceSpin;
-    QSpinBox* restockSpin;
+    QPushButton* restockBtn;
+    QPushButton* removeBtn;
 
     void buildUi();
+    void updateSelectionButtons();
+    unsigned int getSelectedPartId() const;
 
 private slots:
     void onSearchChanged(const QString& text);
     void onAddPart();
     void onRestockSelected();
+    void onRemoveSelected();
+    void onPartCellChanged(int row, int column);
+    void onExportCsv();
+    void onImportCsv();
 
 public:
     explicit WarehouseTab(Storage& storageRef, QWidget* parent = nullptr);

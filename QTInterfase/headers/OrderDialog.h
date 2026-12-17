@@ -54,6 +54,7 @@ private:
     QComboBox* statusCombo;
     QDoubleSpinBox* laborSpin;
     QLabel* totalCostLabel;
+    QPushButton* qrBtn;
     QPushButton* receiptBtn;
     QPushButton* saveBtn;
 
@@ -79,6 +80,7 @@ private slots:
     void onAddNote();
     void onReservePart();
     void onReturnPart();
+    void onShowQr();
     void onExportReceipt();
     void onSave();
 

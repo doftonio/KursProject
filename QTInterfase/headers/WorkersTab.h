@@ -5,7 +5,7 @@
 #include <QWidget>
 #include <QTableWidget>
 #include <QLineEdit>
-#include <QComboBox>
+#include <QPushButton>
 
 class WorkersTab : public QWidget {
     Q_OBJECT
@@ -16,12 +16,10 @@ private:
 
     QLineEdit* searchEdit;
     QTableWidget* workersTable;
-
-    QLineEdit* nameEdit;
-    QLineEdit* phoneEdit;
-    QComboBox* addSpecCombo;
+    QPushButton* removeBtn;
 
     void buildUi();
+    void updateSelectionButtons();
     unsigned int getSelectedWorkerId() const;
     static QString formatSpecRu(const QString& spec);
     static QString parseSpecFromLabel(const QString& label);

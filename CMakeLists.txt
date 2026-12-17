@@ -4,8 +4,10 @@ project(RepairWorkshop VERSION 1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets PrintSupport)
+find_package(Qt6 QUIET OPTIONAL_COMPONENTS Multimedia SerialPort)
 
 set(PROJECT_SOURCES
     Exeptions/AppException.h
@@ -39,6 +41,9 @@ set(PROJECT_SOURCES
     Headers/WorkshopSearchService.h
     Headers/WorkshopReportService.h
     Headers/ConsoleUI.h
+    Headers/QrCodeGenerator.h
+    Headers/CsvService.h
+    Headers/SerialScannerService.h
     Sourse/Person.cpp
     Sourse/Client.cpp
     Sourse/Master.cpp
@@ -60,6 +65,9 @@ set(PROJECT_SOURCES
     Sourse/WorkshopSearchService.cpp
     Sourse/WorkshopReportService.cpp
     Sourse/ConsoleUI.cpp
+    Sourse/QrCodeGenerator.cpp
+    Sourse/CsvService.cpp
+    Sourse/SerialScannerService.cpp
     Sourse/main.cpp
     QTInterfase/headers/UiHelpers.h
     QTInterfase/headers/ThemeManager.h
@@ -70,6 +78,9 @@ set(PROJECT_SOURCES
     QTInterfase/headers/AccountingTab.h
     QTInterfase/headers/QuickClientDialog.h
     QTInterfase/headers/OrderDialog.h
+    QTInterfase/headers/QrPreviewDialog.h
+    QTInterfase/headers/QrScannerDialog.h
+    QTInterfase/headers/AccountingChartWidget.h
     QTInterfase/headers/MainWindow.h
     QTInterfase/Sourse/ThemeManager.cpp
     QTInterfase/Sourse/SettingsDialog.cpp
@@ -79,8 +90,16 @@ set(PROJECT_SOURCES
     QTInterfase/Sourse/AccountingTab.cpp
     QTInterfase/Sourse/QuickClientDialog.cpp
     QTInterfase/Sourse/OrderDialog.cpp
+    QTInterfase/Sourse/QrPreviewDialog.cpp
+    QTInterfase/Sourse/QrScannerDialog.cpp
+    QTInterfase/Sourse/AccountingChartWidget.cpp
     QTInterfase/Sourse/MainWindow.cpp
+    resources.qrc
 )
+
+if(WIN32)
+    list(APPEND PROJECT_SOURCES app_icon.rc)
+endif()
 
 qt_add_executable(RepairWorkshop MANUAL_FINALIZATION ${PROJECT_SOURCES})
 
@@ -95,5 +114,15 @@ target_link_libraries(RepairWorkshop PRIVATE
     Qt6::Widgets
     Qt6::PrintSupport
 )
+
+if(TARGET Qt6::Multimedia)
+    target_link_libraries(RepairWorkshop PRIVATE Qt6::Multimedia)
+    target_compile_definitions(RepairWorkshop PRIVATE HAS_QT_MULTIMEDIA)
+endif()
+
+if(TARGET Qt6::SerialPort)
+    target_link_libraries(RepairWorkshop PRIVATE Qt6::SerialPort)
+    target_compile_definitions(RepairWorkshop PRIVATE HAS_QT_SERIALPORT)
+endif()
 
 qt_finalize_executable(RepairWorkshop)

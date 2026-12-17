@@ -3,6 +3,7 @@
 
 #include "../../Headers/Storage.h"
 #include "../../Headers/AccountingLedger.h"
+#include "AccountingChartWidget.h"
 #include <QWidget>
 #include <QTableWidget>
 #include <QDoubleSpinBox>
@@ -20,6 +21,7 @@ private:
     QDoubleSpinBox* pieceworkShareSpin;
 
     QTableWidget* payrollTable;
+    AccountingChartWidget* chartWidget;
 
     QLabel* grossRevenueLabel;
     QLabel* partsExpenseLabel;
@@ -35,6 +37,7 @@ private:
 private slots:
     void onApplyPayrollParams();
     void onPayrollCellChanged(int row, int column);
+    void onExportCsv();
 
 public:
     explicit AccountingTab(const Storage& storageRef, QWidget* parent = nullptr);

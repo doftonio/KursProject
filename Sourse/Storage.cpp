@@ -124,6 +124,27 @@ Client& Storage::addClient(const QString& name, const QString& phone, const QStr
     return *clients.findById(newId);
 }
 
+void Storage::updateClientDetails(unsigned int clientId, const QString& name, const QString& phone, const QString& note) {
+    Client* client = clients.findById(clientId);
+    if (!client) {
+        throw EntityNotFoundException("Client not found");
+    }
+    InputValidator::validateStringNotEmpty(name, "Client Name");
+    InputValidator::validatePhone(phone);
+
+    QString normalizedPhone = InputValidator::normalizePhone(phone);
+    for (const auto& existing : clients) {
+        if (existing.getId() != clientId && existing.getPhone() == normalizedPhone) {
+            throw DuplicateEntityException("Client with this phone number already exists");
+        }
+    }
+
+    client->setName(InputValidator::sanitizeString(name));
+    client->setPhone(normalizedPhone);
+    client->setNote(InputValidator::sanitizeString(note));
+    persistence.saveClients(clients);
+}
+
 Master& Storage::addMaster(const QString& name, const QString& phone, const QString& specialization) {
     if (static_cast<int>(masters.size()) >= maxMastersLimit) {
         throw CapacityExceededException("Masters staff limit reached (max 20 masters)");
@@ -225,6 +246,37 @@ void Storage::restockPart(unsigned int partId, int addCount) {
         throw EntityNotFoundException("Spare part not found");
     }
     *part += addCount;
+    persistence.saveParts(parts);
+}
+
+void Storage::updatePartDetails(unsigned int partId, const QString& name, int quantity, double price) {
+    SparePart* part = parts.findById(partId);
+    if (!part) {
+        throw EntityNotFoundException("Spare part not found");
+    }
+    InputValidator::validateStringNotEmpty(name, "Part Name");
+    InputValidator::validatePrice(price);
+    if (quantity < 0) {
+        throw InvalidInputDataException("Part quantity cannot be negative");
+    }
+    const QString sku = part->getSku();
+    const unsigned int id = part->getId();
+    *part = SparePart(id, sku, InputValidator::sanitizeString(name), quantity, price);
+    persistence.saveParts(parts);
+}
+
+void Storage::removePart(unsigned int partId) {
+    if (!parts.findById(partId)) {
+        throw EntityNotFoundException("Spare part not found");
+    }
+    for (const auto& order : orders) {
+        for (const auto& used : order.getUsedParts()) {
+            if (used.getPartId() == partId) {
+                throw InvalidInputDataException("Cannot remove spare part that is used in an existing order");
+            }
+        }
+    }
+    parts.removeById(partId);
     persistence.saveParts(parts);
 }
 
