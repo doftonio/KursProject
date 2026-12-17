@@ -21,6 +21,70 @@
 #include <QDialog>
 #include <QIcon>
 
+namespace {
+    QString formatStatusRu(OrderStatus status) {
+        using enum OrderStatus;
+        switch (status) {
+            case Accepted: return "Принят";
+            case Diagnostics: return "Диагностика";
+            case WaitingParts: return "Ожидание запчастей";
+            case Completed: return "Завершён";
+            case Issued: return "Выдан (в архиве)";
+            default: return "Неизвестно";
+        }
+    }
+
+    QString formatCategoryRu(const QString& category) {
+        if (category == "Computer") {
+            return "Компьютерная техника";
+        }
+        if (category == "Household") {
+            return "Бытовая техника";
+        }
+        if (category == "Electronics") {
+            return "Радиоэлектроника";
+        }
+        return category;
+    }
+
+    void configureOrdersTable(QTableWidget* table) {
+        table->setColumnCount(8);
+        table->setHorizontalHeaderLabels({
+            "№", "Дата приёма", "Клиент", "Устройство", "Серийный №", "Работник", "Статус", "Итого (BYN)"
+        });
+        table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+        table->verticalHeader()->setVisible(false);
+        table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+        table->setAlternatingRowColors(true);
+        table->setSelectionBehavior(QAbstractItemView::SelectRows);
+        table->setSelectionMode(QAbstractItemView::SingleSelection);
+        table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    }
+
+    void exportHtmlToPdf(QWidget* parent, const QString& dialogTitle, const QString& defaultFileName, const QString& htmlContent, const QString& successMessage) {
+        QString defaultPath = buildDefaultSavePath(defaultFileName);
+        QString fileName = QFileDialog::getSaveFileName(
+            parent,
+            dialogTitle,
+            defaultPath,
+            "PDF-документы (*.pdf)"
+        );
+        if (fileName.isEmpty()) {
+            return;
+        }
+        rememberSaveDirectory(fileName);
+
+        QPrinter printer(QPrinter::HighResolution);
+        printer.setOutputFormat(QPrinter::PdfFormat);
+        printer.setOutputFileName(fileName);
+
+        QTextDocument doc;
+        doc.setHtml(htmlContent);
+        doc.print(&printer);
+        QMessageBox::information(parent, "Экспорт завершён", successMessage);
+    }
+}
+
 MainWindow::MainWindow(ThemeManager& themeRef, QWidget* parent)
     : QMainWindow(parent), themeManager(themeRef) {
     buildUi();
@@ -30,44 +94,7 @@ MainWindow::MainWindow(ThemeManager& themeRef, QWidget* parent)
     serialScanner.startMonitoring();
 }
 
-QString MainWindow::formatStatusRu(OrderStatus status) {
-    using enum OrderStatus;
-    switch (status) {
-        case Accepted: return "Принят";
-        case Diagnostics: return "Диагностика";
-        case WaitingParts: return "Ожидание запчастей";
-        case Completed: return "Завершён";
-        case Issued: return "Выдан (в архиве)";
-        default: return "Неизвестно";
-    }
-}
 
-QString MainWindow::formatCategoryRu(const QString& category) {
-    if (category == "Computer") {
-        return "Компьютерная техника";
-    }
-    if (category == "Household") {
-        return "Бытовая техника";
-    }
-    if (category == "Electronics") {
-        return "Радиоэлектроника";
-    }
-    return category;
-}
-
-void MainWindow::configureOrdersTable(QTableWidget* table) const {
-    table->setColumnCount(8);
-    table->setHorizontalHeaderLabels({
-        "№", "Дата приёма", "Клиент", "Устройство", "Серийный №", "Работник", "Статус", "Итого (BYN)"
-    });
-    table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    table->verticalHeader()->setVisible(false);
-    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    table->setAlternatingRowColors(true);
-    table->setSelectionBehavior(QAbstractItemView::SelectRows);
-    table->setSelectionMode(QAbstractItemView::SingleSelection);
-    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-}
 
 QWidget* MainWindow::createTopActionBar() {
     auto* actionFrame = makeOwned<QWidget>(this);
@@ -274,7 +301,7 @@ void MainWindow::setupConnections() {
     connect(&serialScanner, &SerialScannerService::codeScanned, this, &MainWindow::onSerialCodeScanned);
     connect(searchEdit, &QLineEdit::returnPressed, this, &MainWindow::onSearchReturnPressed);
     connect(archiveSearchEdit, &QLineEdit::returnPressed, this, &MainWindow::onSearchReturnPressed);
-    auto* findShortcut = makeOwned<QShortcut>(QKeySequence::Find, this);
+    const auto* findShortcut = makeOwned<QShortcut>(QKeySequence::Find, this);
     connect(findShortcut, &QShortcut::activated, this, [this]() {
         if (mainTabBar->currentIndex() == 0) {
             searchEdit->setFocus();
@@ -383,29 +410,6 @@ void MainWindow::updateOrderActionButtonsState() {
     orderActions.scanQrBtn->setEnabled(isOrderTab);
     orderActions.exportCsvBtn->setVisible(isOrderTab);
     orderActions.exportCsvBtn->setEnabled(isOrderTab);
-}
-
-void MainWindow::exportHtmlToPdf(const QString& dialogTitle, const QString& defaultFileName, const QString& htmlContent, const QString& successMessage) {
-    QString defaultPath = buildDefaultSavePath(defaultFileName);
-    QString fileName = QFileDialog::getSaveFileName(
-        this,
-        dialogTitle,
-        defaultPath,
-        "PDF-документы (*.pdf)"
-    );
-    if (fileName.isEmpty()) {
-        return;
-    }
-    rememberSaveDirectory(fileName);
-
-    QPrinter printer(QPrinter::HighResolution);
-    printer.setOutputFormat(QPrinter::PdfFormat);
-    printer.setOutputFileName(fileName);
-
-    QTextDocument doc;
-    doc.setHtml(htmlContent);
-    doc.print(&printer);
-    QMessageBox::information(this, "Экспорт завершён", successMessage);
 }
 
 void MainWindow::onTabChanged(int index) {
@@ -550,6 +554,7 @@ void MainWindow::onExportAcceptanceReceiptPdf() {
     try {
         QString html = WorkshopReportService::generateAcceptanceReceiptHtml(storage, selectedId);
         exportHtmlToPdf(
+            this,
             "Сохранить приёмную квитанцию в PDF",
             QString("Заказ_%1_Квитанция_приема.pdf").arg(selectedId),
             html,
@@ -568,6 +573,7 @@ void MainWindow::onExportWarrantyPdf() {
     try {
         QString html = WorkshopReportService::generateWarrantyActHtml(storage, selectedId);
         exportHtmlToPdf(
+            this,
             "Сохранить расчётно-гарантийный акт в PDF",
             QString("Заказ_%1_Гарантийный_акт.pdf").arg(selectedId),
             html,

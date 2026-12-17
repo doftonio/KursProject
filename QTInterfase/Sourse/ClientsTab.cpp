@@ -23,51 +23,19 @@ unsigned int ClientsTab::getLastAddedClientId() const {
 }
 
 void ClientsTab::buildUi() {
-    auto* mainLayout = makeOwned<QVBoxLayout>(this);
-    mainLayout->setContentsMargins(0, 0, 0, 0);
-    mainLayout->setSpacing(0);
+    auto shell = buildStandardTabShell(
+        this,
+        "Поиск клиента по ФИО или номеру телефона...",
+        {"ID", "ФИО клиента", "Телефон", "Примечание"},
+        QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed
+    );
+    searchEdit = shell.searchEdit;
+    clientsTable = shell.table;
 
-    auto* actionBar = makeOwned<QWidget>(this);
-    auto* barLayout = makeOwned<QHBoxLayout>(actionBar);
-    barLayout->setContentsMargins(10, 8, 10, 8);
-    barLayout->setSpacing(8);
-
-    auto* addBtn = makeOwned<QPushButton>("Добавить клиента", actionBar);
+    auto* addBtn = makeOwned<QPushButton>("Добавить клиента", this);
     addBtn->setObjectName("primaryBtn");
-    barLayout->addWidget(addBtn);
-    barLayout->addStretch(1);
-
-    auto* divider = makeOwned<QFrame>(this);
-    divider->setFrameShape(QFrame::HLine);
-    divider->setFrameShadow(QFrame::Sunken);
-
-    auto* contentLayout = makeOwned<QVBoxLayout>();
-    contentLayout->setContentsMargins(0, 6, 0, 0);
-    contentLayout->setSpacing(6);
-
-    auto* filterRow = makeOwned<QHBoxLayout>();
-    filterRow->setContentsMargins(10, 0, 10, 0);
-    searchEdit = makeOwned<QLineEdit>(this);
-    searchEdit->setPlaceholderText("Поиск клиента по ФИО или номеру телефона...");
-    filterRow->addWidget(searchEdit, 1);
-
-    clientsTable = makeOwned<QTableWidget>(this);
-    clientsTable->setColumnCount(4);
-    clientsTable->setHorizontalHeaderLabels({"ID", "ФИО клиента", "Телефон", "Примечание"});
-    clientsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    clientsTable->verticalHeader()->setVisible(false);
-    clientsTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    clientsTable->setAlternatingRowColors(true);
-    clientsTable->setSelectionBehavior(QAbstractItemView::SelectRows);
-    clientsTable->setSelectionMode(QAbstractItemView::SingleSelection);
-    clientsTable->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
-
-    contentLayout->addLayout(filterRow);
-    contentLayout->addWidget(clientsTable, 1);
-
-    mainLayout->addWidget(actionBar);
-    mainLayout->addWidget(divider);
-    mainLayout->addLayout(contentLayout, 1);
+    shell.actionBarLayout->addWidget(addBtn);
+    shell.actionBarLayout->addStretch(1);
 
     connect(searchEdit, &QLineEdit::textChanged, this, &ClientsTab::onSearchChanged);
     connect(clientsTable, &QTableWidget::cellChanged, this, &ClientsTab::onClientCellChanged);

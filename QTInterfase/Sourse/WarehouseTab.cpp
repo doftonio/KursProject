@@ -24,69 +24,38 @@ WarehouseTab::WarehouseTab(Storage& storageRef, QWidget* parent)
 }
 
 void WarehouseTab::buildUi() {
-    auto* mainLayout = makeOwned<QVBoxLayout>(this);
-    mainLayout->setContentsMargins(0, 0, 0, 0);
-    mainLayout->setSpacing(0);
+    auto shell = buildStandardTabShell(
+        this,
+        "Поиск комплектующих по артикулу (SKU) или наименованию...",
+        {"ID", "Артикул (SKU)", "Наименование", "Остаток (шт.)", "Цена (BYN)"},
+        QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed
+    );
+    searchEdit = shell.searchEdit;
+    partsTable = shell.table;
 
-    auto* actionBar = makeOwned<QWidget>(this);
-    auto* barLayout = makeOwned<QHBoxLayout>(actionBar);
-    barLayout->setContentsMargins(10, 8, 10, 8);
-    barLayout->setSpacing(8);
+    lowStockOnlyCheck = makeOwned<QCheckBox>("Только низкий остаток (≤ 2)", this);
+    shell.filterRowLayout->addWidget(lowStockOnlyCheck);
 
-    auto* addPartBtn = makeOwned<QPushButton>("Добавить позицию", actionBar);
+    auto* addPartBtn = makeOwned<QPushButton>("Добавить позицию", this);
     addPartBtn->setObjectName("primaryBtn");
-    restockBtn = makeOwned<QPushButton>("Пополнить остаток", actionBar);
-    removeBtn = makeOwned<QPushButton>("Удалить позицию", actionBar);
+    restockBtn = makeOwned<QPushButton>("Пополнить остаток", this);
+    removeBtn = makeOwned<QPushButton>("Удалить позицию", this);
     removeBtn->setObjectName("dangerBtn");
 
-    auto* sep = makeOwned<QFrame>(actionBar);
+    auto* sep = makeOwned<QFrame>(this);
     sep->setFrameShape(QFrame::VLine);
     sep->setFrameShadow(QFrame::Sunken);
 
-    auto* importCsvBtn = makeOwned<QPushButton>("Импорт CSV...", actionBar);
-    auto* exportCsvBtn = makeOwned<QPushButton>("Экспорт CSV...", actionBar);
+    auto* importCsvBtn = makeOwned<QPushButton>("Импорт CSV...", this);
+    auto* exportCsvBtn = makeOwned<QPushButton>("Экспорт CSV...", this);
 
-    barLayout->addWidget(addPartBtn);
-    barLayout->addWidget(restockBtn);
-    barLayout->addWidget(removeBtn);
-    barLayout->addStretch(1);
-    barLayout->addWidget(sep);
-    barLayout->addWidget(importCsvBtn);
-    barLayout->addWidget(exportCsvBtn);
-
-    auto* divider = makeOwned<QFrame>(this);
-    divider->setFrameShape(QFrame::HLine);
-    divider->setFrameShadow(QFrame::Sunken);
-
-    auto* contentLayout = makeOwned<QVBoxLayout>();
-    contentLayout->setContentsMargins(0, 6, 0, 0);
-    contentLayout->setSpacing(6);
-
-    auto* filterRow = makeOwned<QHBoxLayout>();
-    filterRow->setContentsMargins(10, 0, 10, 0);
-    searchEdit = makeOwned<QLineEdit>(this);
-    searchEdit->setPlaceholderText("Поиск комплектующих по артикулу (SKU) или наименованию...");
-    lowStockOnlyCheck = makeOwned<QCheckBox>("Только низкий остаток (≤ 2)", this);
-    filterRow->addWidget(searchEdit, 1);
-    filterRow->addWidget(lowStockOnlyCheck);
-
-    partsTable = makeOwned<QTableWidget>(this);
-    partsTable->setColumnCount(5);
-    partsTable->setHorizontalHeaderLabels({"ID", "Артикул (SKU)", "Наименование", "Остаток (шт.)", "Цена (BYN)"});
-    partsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    partsTable->verticalHeader()->setVisible(false);
-    partsTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    partsTable->setAlternatingRowColors(true);
-    partsTable->setSelectionBehavior(QAbstractItemView::SelectRows);
-    partsTable->setSelectionMode(QAbstractItemView::SingleSelection);
-    partsTable->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
-
-    contentLayout->addLayout(filterRow);
-    contentLayout->addWidget(partsTable, 1);
-
-    mainLayout->addWidget(actionBar);
-    mainLayout->addWidget(divider);
-    mainLayout->addLayout(contentLayout, 1);
+    shell.actionBarLayout->addWidget(addPartBtn);
+    shell.actionBarLayout->addWidget(restockBtn);
+    shell.actionBarLayout->addWidget(removeBtn);
+    shell.actionBarLayout->addStretch(1);
+    shell.actionBarLayout->addWidget(sep);
+    shell.actionBarLayout->addWidget(importCsvBtn);
+    shell.actionBarLayout->addWidget(exportCsvBtn);
 
     connect(searchEdit, &QLineEdit::textChanged, this, &WarehouseTab::onSearchChanged);
     connect(lowStockOnlyCheck, &QCheckBox::toggled, this, [this](bool) { refreshTable(); });

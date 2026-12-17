@@ -42,18 +42,18 @@ private:
     QImage latestFrame;
 #endif
 
-    void refreshDevicesStatus();
+    void refreshDevicesStatus() const;
     void tryResolveCode(const QString& rawText, bool autoAcceptOnSuccess);
     void startCamera();
     void stopCamera();
 
 private slots:
     void onToggleCamera();
-    void onRescanDevices();
+    void onRescanDevices() const;
     void onOpenClicked();
-    void onSerialStatusChanged(bool isConnected, const QString& statusText);
+    void onSerialStatusChanged(bool isConnected, const QString& statusText) const;
     void onSerialCodeScanned(const QString& payload);
-    void onDecodeTimer();
+    void onDecodeTimer() const;
 
 public:
     explicit QrScannerDialog(const Storage& storageRef, SerialScannerService* scannerRef = nullptr, QWidget* parent = nullptr);

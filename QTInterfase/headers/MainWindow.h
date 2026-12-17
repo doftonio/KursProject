@@ -61,16 +61,12 @@ private:
     QWidget* createSystemCornerBar();
     QWidget* createCurrentOrdersTab();
     QWidget* createArchiveOrdersTab();
-    void configureOrdersTable(QTableWidget* table) const;
     void populateOrdersTable(QTableWidget* table, const std::vector<Order>& ordersList) const;
     void setupConnections();
     void refreshOrdersTables();
     void refreshAllTabs();
     void updateOrderActionButtonsState();
     unsigned int getSelectedOrderId() const;
-    void exportHtmlToPdf(const QString& dialogTitle, const QString& defaultFileName, const QString& htmlContent, const QString& successMessage);
-    static QString formatStatusRu(OrderStatus status);
-    static QString formatCategoryRu(const QString& category);
 
 private slots:
     void onTabChanged(int index);

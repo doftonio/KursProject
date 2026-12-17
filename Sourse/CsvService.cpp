@@ -25,29 +25,31 @@ namespace {
         QStringList fields;
         QString current;
         bool inQuotes = false;
-        for (int i = 0; i < line.size(); ++i) {
-            const QChar ch = line[i];
-            if (inQuotes) {
+        bool prevQuote = false;
+
+        for (const QChar ch : line) {
+            if (prevQuote) {
+                prevQuote = false;
                 if (ch == '"') {
-                    if (i + 1 < line.size() && line[i + 1] == '"') {
-                        current.append('"');
-                        ++i;
-                    } else {
-                        inQuotes = false;
-                    }
-                } else {
-                    current.append(ch);
+                    current.append('"');
+                    continue;
                 }
-            } else {
-                if (ch == '"') {
-                    inQuotes = true;
-                } else if (ch == delimiter) {
-                    fields.push_back(current.trimmed());
-                    current.clear();
-                } else {
-                    current.append(ch);
-                }
+                inQuotes = false;
             }
+            if (ch == '"') {
+                if (inQuotes) {
+                    prevQuote = true;
+                } else {
+                    inQuotes = true;
+                }
+                continue;
+            }
+            if (!inQuotes && ch == delimiter) {
+                fields.push_back(current.trimmed());
+                current.clear();
+                continue;
+            }
+            current.append(ch);
         }
         fields.push_back(current.trimmed());
         return fields;
@@ -58,7 +60,8 @@ namespace {
         if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
             throw FileStorageException("Cannot open CSV file for writing: " + filePath.toStdString());
         }
-        file.write("\xEF\xBB\xBF");
+        constexpr char kUtf8Bom[3] = {static_cast<char>(0xEF), static_cast<char>(0xBB), static_cast<char>(0xBF)};
+        file.write(kUtf8Bom, 3);
         QTextStream out(&file);
         out.setEncoding(QStringConverter::Utf8);
         for (const auto& line : lines) {
@@ -66,6 +69,13 @@ namespace {
         }
         out.flush();
         file.close();
+    }
+
+    bool startsWithUtf8Bom(const QByteArray& raw) {
+        return raw.size() >= 3 &&
+               static_cast<unsigned char>(raw[0]) == 0xEFU &&
+               static_cast<unsigned char>(raw[1]) == 0xBBU &&
+               static_cast<unsigned char>(raw[2]) == 0xBFU;
     }
 }
 
@@ -160,7 +170,7 @@ PartImportResult CsvService::importPartsCsv(Storage& storage, const QString& fil
     }
     QByteArray raw = file.readAll();
     file.close();
-    if (raw.startsWith("\xEF\xBB\xBF")) {
+    if (startsWithUtf8Bom(raw)) {
         raw.remove(0, 3);
     }
 
@@ -201,7 +211,7 @@ PartImportResult CsvService::importPartsCsv(Storage& storage, const QString& fil
         }
 
         try {
-            if (SparePart* existing = storage.findPartBySku(sku); existing != nullptr) {
+            if (const SparePart* existing = storage.findPartBySku(sku); existing != nullptr) {
                 storage.updatePartDetails(existing->getId(), name, qty, price);
                 ++result.updated;
             } else {

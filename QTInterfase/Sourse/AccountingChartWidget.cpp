@@ -129,8 +129,7 @@ void AccountingChartWidget::paintEvent(QPaintEvent*) {
         p.setBrush(trackCol);
         p.drawRoundedRect(tRect, barH / 2.0, barH / 2.0);
 
-        const double ratio = std::clamp(static_cast<double>(m.getActiveOrdersCount()) / static_cast<double>(Master::maxOrdersPerMaster), 0.0, 1.0);
-        if (ratio > 0.0) {
+        if (const double ratio = std::clamp(static_cast<double>(m.getActiveOrdersCount()) / static_cast<double>(Master::maxOrdersPerMaster), 0.0, 1.0); ratio > 0.0) {
             QColor fillCol("#10B981");
             if (ratio >= 0.9) {
                 fillCol = QColor("#EF4444");

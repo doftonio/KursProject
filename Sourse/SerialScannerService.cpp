@@ -6,8 +6,7 @@
 #endif
 
 SerialScannerService::SerialScannerService(QObject* parent)
-    : QObject(parent),
-      currentStatusText("COM-сканер: не обнаружен") {
+    : QObject(parent) {
     pollTimer.setInterval(2000);
     connect(&pollTimer, &QTimer::timeout, this, &SerialScannerService::onPollTimer);
 

@@ -106,7 +106,7 @@ unsigned int QrScannerDialog::getFoundOrderId() const {
     return foundOrderId;
 }
 
-void QrScannerDialog::refreshDevicesStatus() {
+void QrScannerDialog::refreshDevicesStatus() const {
     if (serialScanner != nullptr) {
         onSerialStatusChanged(serialScanner->isConnected(), serialScanner->getStatusText());
     } else {
@@ -142,14 +142,14 @@ void QrScannerDialog::refreshDevicesStatus() {
 #endif
 }
 
-void QrScannerDialog::onRescanDevices() {
+void QrScannerDialog::onRescanDevices() const {
     if (serialScanner != nullptr) {
         serialScanner->rescanNow();
     }
     refreshDevicesStatus();
 }
 
-void QrScannerDialog::onSerialStatusChanged(bool isConnected, const QString& statusText) {
+void QrScannerDialog::onSerialStatusChanged(bool isConnected, const QString& statusText) const {
     scannerStatusLabel->setStyleSheet(isConnected ? "color: #059669; font-weight: bold;" : "color: #64748B;");
     scannerStatusLabel->setText(statusText);
 }
@@ -233,7 +233,7 @@ void QrScannerDialog::onToggleCamera() {
 #endif
 }
 
-void QrScannerDialog::onDecodeTimer() {
+void QrScannerDialog::onDecodeTimer() const {
 #ifdef HAS_QT_MULTIMEDIA
     if (!cameraActive || latestFrame.isNull()) {
         return;

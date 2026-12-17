@@ -46,55 +46,22 @@ QString WorkersTab::parseSpecFromLabel(const QString& label) {
 }
 
 void WorkersTab::buildUi() {
-    auto* mainLayout = makeOwned<QVBoxLayout>(this);
-    mainLayout->setContentsMargins(0, 0, 0, 0);
-    mainLayout->setSpacing(0);
+    auto shell = buildStandardTabShell(
+        this,
+        "Поиск работника по ФИО, телефону или профилю...",
+        {"ID", "ФИО работника", "Телефон", "Профиль", "Активных заказов"},
+        QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed
+    );
+    searchEdit = shell.searchEdit;
+    workersTable = shell.table;
 
-    auto* actionBar = makeOwned<QWidget>(this);
-    auto* barLayout = makeOwned<QHBoxLayout>(actionBar);
-    barLayout->setContentsMargins(10, 8, 10, 8);
-    barLayout->setSpacing(8);
-
-    auto* addBtn = makeOwned<QPushButton>("Добавить работника", actionBar);
+    auto* addBtn = makeOwned<QPushButton>("Добавить работника", this);
     addBtn->setObjectName("primaryBtn");
-    removeBtn = makeOwned<QPushButton>("Удалить выбранного", actionBar);
+    removeBtn = makeOwned<QPushButton>("Удалить выбранного", this);
     removeBtn->setObjectName("dangerBtn");
-
-    barLayout->addWidget(addBtn);
-    barLayout->addWidget(removeBtn);
-    barLayout->addStretch(1);
-
-    auto* divider = makeOwned<QFrame>(this);
-    divider->setFrameShape(QFrame::HLine);
-    divider->setFrameShadow(QFrame::Sunken);
-
-    auto* contentLayout = makeOwned<QVBoxLayout>();
-    contentLayout->setContentsMargins(0, 6, 0, 0);
-    contentLayout->setSpacing(6);
-
-    auto* filterRow = makeOwned<QHBoxLayout>();
-    filterRow->setContentsMargins(10, 0, 10, 0);
-    searchEdit = makeOwned<QLineEdit>(this);
-    searchEdit->setPlaceholderText("Поиск работника по ФИО, телефону или профилю...");
-    filterRow->addWidget(searchEdit, 1);
-
-    workersTable = makeOwned<QTableWidget>(this);
-    workersTable->setColumnCount(5);
-    workersTable->setHorizontalHeaderLabels({"ID", "ФИО работника", "Телефон", "Профиль", "Активных заказов"});
-    workersTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    workersTable->verticalHeader()->setVisible(false);
-    workersTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    workersTable->setAlternatingRowColors(true);
-    workersTable->setSelectionBehavior(QAbstractItemView::SelectRows);
-    workersTable->setSelectionMode(QAbstractItemView::SingleSelection);
-    workersTable->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
-
-    contentLayout->addLayout(filterRow);
-    contentLayout->addWidget(workersTable, 1);
-
-    mainLayout->addWidget(actionBar);
-    mainLayout->addWidget(divider);
-    mainLayout->addLayout(contentLayout, 1);
+    shell.actionBarLayout->addWidget(addBtn);
+    shell.actionBarLayout->addWidget(removeBtn);
+    shell.actionBarLayout->addStretch(1);
 
     connect(searchEdit, &QLineEdit::textChanged, this, &WorkersTab::onSearchChanged);
     connect(workersTable, &QTableWidget::itemSelectionChanged, this, [this]() { updateSelectionButtons(); });

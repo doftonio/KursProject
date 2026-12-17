@@ -16,7 +16,7 @@ private:
     QTimer pollTimer;
     bool connected = false;
     QString currentPortName;
-    QString currentStatusText;
+    QString currentStatusText = "COM-сканер: не обнаружен";
     QString readBuffer;
 
 #ifdef HAS_QT_SERIALPORT
