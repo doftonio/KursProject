@@ -44,11 +44,11 @@ private:
 
     void refreshDevicesStatus() const;
     void tryResolveCode(const QString& rawText, bool autoAcceptOnSuccess);
-    void startCamera();
-    void stopCamera();
+    void startCamera() const;
+    void stopCamera() const;
 
 private slots:
-    void onToggleCamera();
+    void onToggleCamera() const;
     void onRescanDevices() const;
     void onOpenClicked();
     void onSerialStatusChanged(bool isConnected, const QString& statusText) const;

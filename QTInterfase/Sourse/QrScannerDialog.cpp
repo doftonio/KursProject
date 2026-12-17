@@ -159,7 +159,7 @@ void QrScannerDialog::onSerialCodeScanned(const QString& payload) {
     tryResolveCode(payload, true);
 }
 
-void QrScannerDialog::startCamera() {
+void QrScannerDialog::startCamera() const {
 #ifdef HAS_QT_MULTIMEDIA
     const auto cameras = QMediaDevices::videoInputs();
     const int idx = cameraCombo->currentIndex();
@@ -199,7 +199,7 @@ void QrScannerDialog::startCamera() {
 #endif
 }
 
-void QrScannerDialog::stopCamera() {
+void QrScannerDialog::stopCamera() const {
 #ifdef HAS_QT_MULTIMEDIA
     decodeTimer.stop();
     if (camera != nullptr) {
@@ -223,7 +223,7 @@ void QrScannerDialog::stopCamera() {
 #endif
 }
 
-void QrScannerDialog::onToggleCamera() {
+void QrScannerDialog::onToggleCamera() const {
 #ifdef HAS_QT_MULTIMEDIA
     if (cameraActive) {
         stopCamera();

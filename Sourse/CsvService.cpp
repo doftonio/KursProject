@@ -6,6 +6,7 @@
 #include <QStringConverter>
 #include <QStringList>
 #include <algorithm>
+#include <array>
 #include <ranges>
 
 namespace {
@@ -60,8 +61,8 @@ namespace {
         if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
             throw FileStorageException("Cannot open CSV file for writing: " + filePath.toStdString());
         }
-        constexpr char kUtf8Bom[3] = {static_cast<char>(0xEF), static_cast<char>(0xBB), static_cast<char>(0xBF)};
-        file.write(kUtf8Bom, 3);
+        constexpr std::array<char, 3> kUtf8Bom = {static_cast<char>(0xEF), static_cast<char>(0xBB), static_cast<char>(0xBF)};
+        file.write(kUtf8Bom.data(), static_cast<qint64>(kUtf8Bom.size()));
         QTextStream out(&file);
         out.setEncoding(QStringConverter::Utf8);
         for (const auto& line : lines) {

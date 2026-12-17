@@ -42,7 +42,7 @@ namespace {
     }
 
     std::vector<std::byte> rsGeneratorPoly(int degree) {
-        std::vector<std::byte> gen(static_cast<std::size_t>(degree), std::byte{0});
+        std::vector gen(static_cast<std::size_t>(degree), std::byte{0});
         gen[static_cast<std::size_t>(degree - 1)] = std::byte{1};
         std::byte root{1};
         for (int i = 0; i < degree; ++i) {
@@ -59,7 +59,7 @@ namespace {
 
     std::vector<std::byte> rsComputeRemainder(const std::vector<std::byte>& data, int ecCount) {
         const auto gen = rsGeneratorPoly(ecCount);
-        std::vector<std::byte> rem(static_cast<std::size_t>(ecCount), std::byte{0});
+        std::vector rem(static_cast<std::size_t>(ecCount), std::byte{0});
         for (const auto byteVal : data) {
             const auto factor = byteVal ^ rem[0];
             rem.erase(rem.begin());
@@ -352,29 +352,8 @@ namespace {
         bits.push_back(dark);
     }
 
-    QString tryDecodeVersion(const QImage& gray, const PixelBounds& bounds, const VersionSpec& spec) {
+    std::vector<bool> extractDataBits(const QrBuilder& decoded, const VersionSpec& spec, int maskId) {
         const int dim = spec.size;
-        const double cellX = static_cast<double>(bounds.maxX - bounds.minX + 1) / static_cast<double>(dim);
-        const double cellY = static_cast<double>(bounds.maxY - bounds.minY + 1) / static_cast<double>(dim);
-        if (cellX < 1.0 || cellY < 1.0) {
-            return {};
-        }
-
-        QrBuilder decoded(dim);
-        for (int r = 0; r < dim; ++r) {
-            const int py = std::clamp(bounds.minY + static_cast<int>((static_cast<double>(r) + 0.5) * cellY), 0, gray.height() - 1);
-            const auto* line = gray.constScanLine(py);
-            for (int c = 0; c < dim; ++c) {
-                const int px = std::clamp(bounds.minX + static_cast<int>((static_cast<double>(c) + 0.5) * cellX), 0, gray.width() - 1);
-                decoded.modules[static_cast<std::size_t>(r * dim + c)] = (static_cast<int>(line[px]) < bounds.threshold);
-            }
-        }
-
-        if (!checkFinderAt(decoded, 0, 0) || !checkFinderAt(decoded, 0, dim - 7) || !checkFinderAt(decoded, dim - 7, 0)) {
-            return {};
-        }
-
-        const int maskId = readFormatMaskId(decoded);
         QrBuilder maskHelper(dim);
         maskHelper.drawFinder(0, 0);
         maskHelper.drawFinder(0, dim - 7);
@@ -402,6 +381,33 @@ namespace {
             }
             right -= 2;
         }
+        return bits;
+    }
+
+    QString tryDecodeVersion(const QImage& gray, const PixelBounds& bounds, const VersionSpec& spec) {
+        const int dim = spec.size;
+        const double cellX = static_cast<double>(bounds.maxX - bounds.minX + 1) / static_cast<double>(dim);
+        const double cellY = static_cast<double>(bounds.maxY - bounds.minY + 1) / static_cast<double>(dim);
+        if (cellX < 1.0 || cellY < 1.0) {
+            return {};
+        }
+
+        QrBuilder decoded(dim);
+        for (int r = 0; r < dim; ++r) {
+            const int py = std::clamp(bounds.minY + static_cast<int>((static_cast<double>(r) + 0.5) * cellY), 0, gray.height() - 1);
+            const auto* line = gray.constScanLine(py);
+            for (int c = 0; c < dim; ++c) {
+                const int px = std::clamp(bounds.minX + static_cast<int>((static_cast<double>(c) + 0.5) * cellX), 0, gray.width() - 1);
+                decoded.modules[static_cast<std::size_t>(r * dim + c)] = (static_cast<int>(line[px]) < bounds.threshold);
+            }
+        }
+
+        if (!checkFinderAt(decoded, 0, 0) || !checkFinderAt(decoded, 0, dim - 7) || !checkFinderAt(decoded, dim - 7, 0)) {
+            return {};
+        }
+
+        const int maskId = readFormatMaskId(decoded);
+        const std::vector<bool> bits = extractDataBits(decoded, spec, maskId);
 
         if (bits.size() < 12) {
             return {};
