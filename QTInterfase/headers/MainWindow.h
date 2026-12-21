@@ -2,7 +2,6 @@
 #define MAINWINDOW_H
 
 #include "../../Headers/Storage.h"
-#include "../../Headers/SerialScannerService.h"
 #include "ThemeManager.h"
 #include "WorkersTab.h"
 #include "ClientsTab.h"
@@ -27,6 +26,7 @@ struct OrderActionWidgets {
     QPushButton* statusBtn = nullptr;
     QPushButton* receiptBtn = nullptr;
     QPushButton* warrantyBtn = nullptr;
+    QPushButton* qrLabelBtn = nullptr;
     QPushButton* scanQrBtn = nullptr;
     QPushButton* exportCsvBtn = nullptr;
 };
@@ -37,7 +37,6 @@ class MainWindow : public QMainWindow {
 private:
     Storage storage;
     ThemeManager& themeManager;
-    SerialScannerService serialScanner;
 
     QTabBar* mainTabBar;
     QStackedWidget* mainStack;
@@ -53,7 +52,6 @@ private:
     QLineEdit* archiveSearchEdit;
     QLabel* statsLabel;
     QLabel* archiveStatsLabel;
-    QLabel* scannerStatusLabel;
     OrderActionWidgets orderActions;
 
     void buildUi();
@@ -76,9 +74,8 @@ private slots:
     void onChangeOrderStatus();
     void onFilterChanged();
     void onSearchReturnPressed();
+    void onShowOrderQr();
     void onScanQr();
-    void onSerialScannerStatusChanged(bool isConnected, const QString& statusText);
-    void onSerialCodeScanned(const QString& payload);
     void onExportOrdersCsv();
     void onExportAcceptanceReceiptPdf();
     void onExportWarrantyPdf();

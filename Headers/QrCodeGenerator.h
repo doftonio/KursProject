@@ -26,7 +26,10 @@ public:
     static QString renderSvg(const QString& text, int pixelSize = 140, int quietZone = 3);
     static QString buildOrderQrPayload(const Order& order);
     static QString normalizeScannerLayout(const QString& text);
+    static QChar mapKeyEventToAscii(int key, int nativeScanCode, bool shiftPressed, const QString& fallbackText);
+    static QString buildPartQrPayload(const SparePart& part);
     static unsigned int parseOrderIdFromQrPayload(const QString& text);
+    static unsigned int parsePartIdFromQrPayload(const QString& text);
     static QString decodeFromImage(const QImage& image);
 };
 

@@ -1,4 +1,6 @@
 #include "../headers/WarehouseTab.h"
+#include "../headers/QrPreviewDialog.h"
+#include "../headers/QrScannerDialog.h"
 #include "../headers/UiHelpers.h"
 #include "../../Headers/WorkshopSearchService.h"
 #include "../../Headers/InputValidator.h"
@@ -41,19 +43,23 @@ void WarehouseTab::buildUi() {
     restockBtn = makeOwned<QPushButton>("Пополнить остаток", this);
     removeBtn = makeOwned<QPushButton>("Удалить позицию", this);
     removeBtn->setObjectName("dangerBtn");
+    qrBtn = makeOwned<QPushButton>("QR-код детали", this);
 
     auto* sep = makeOwned<QFrame>(this);
     sep->setFrameShape(QFrame::VLine);
     sep->setFrameShadow(QFrame::Sunken);
 
+    auto* scanQrBtn = makeOwned<QPushButton>("Сканировать QR", this);
     auto* importCsvBtn = makeOwned<QPushButton>("Импорт CSV...", this);
     auto* exportCsvBtn = makeOwned<QPushButton>("Экспорт CSV...", this);
 
     shell.actionBarLayout->addWidget(addPartBtn);
     shell.actionBarLayout->addWidget(restockBtn);
     shell.actionBarLayout->addWidget(removeBtn);
+    shell.actionBarLayout->addWidget(qrBtn);
     shell.actionBarLayout->addStretch(1);
     shell.actionBarLayout->addWidget(sep);
+    shell.actionBarLayout->addWidget(scanQrBtn);
     shell.actionBarLayout->addWidget(importCsvBtn);
     shell.actionBarLayout->addWidget(exportCsvBtn);
 
@@ -64,6 +70,8 @@ void WarehouseTab::buildUi() {
     connect(addPartBtn, &QPushButton::clicked, this, &WarehouseTab::onAddPart);
     connect(restockBtn, &QPushButton::clicked, this, &WarehouseTab::onRestockSelected);
     connect(removeBtn, &QPushButton::clicked, this, &WarehouseTab::onRemoveSelected);
+    connect(qrBtn, &QPushButton::clicked, this, &WarehouseTab::onShowPartQr);
+    connect(scanQrBtn, &QPushButton::clicked, this, &WarehouseTab::onScanPartQr);
     connect(importCsvBtn, &QPushButton::clicked, this, &WarehouseTab::onImportCsv);
     connect(exportCsvBtn, &QPushButton::clicked, this, &WarehouseTab::onExportCsv);
 }
@@ -72,6 +80,7 @@ void WarehouseTab::updateSelectionButtons() {
     const bool hasSelection = (getSelectedPartId() > 0);
     restockBtn->setEnabled(hasSelection);
     removeBtn->setEnabled(hasSelection);
+    qrBtn->setEnabled(hasSelection);
 }
 
 unsigned int WarehouseTab::getSelectedPartId() const {
@@ -322,5 +331,38 @@ void WarehouseTab::onImportCsv() {
         );
     } catch (const AppException& ex) {
         QMessageBox::warning(this, "Ошибка импорта", QString::fromStdString(ex.what()));
+    }
+}
+
+void WarehouseTab::onShowPartQr() {
+    const unsigned int partId = getSelectedPartId();
+    if (partId == 0) {
+        return;
+    }
+    if (const SparePart* part = storage.getParts().findById(partId); part != nullptr) {
+        QrPreviewDialog dlg(*part, this);
+        dlg.exec();
+    }
+}
+
+void WarehouseTab::onScanPartQr() {
+    QrScannerDialog scanner(storage, QrScannerDialog::ScanMode::Parts, this);
+    if (scanner.exec() != QDialog::Accepted) {
+        return;
+    }
+    const unsigned int partId = scanner.getFoundPartId();
+    if (partId == 0) {
+        return;
+    }
+    searchEdit->clear();
+    lowStockOnlyCheck->setChecked(false);
+    refreshTable();
+    for (int row = 0; row < partsTable->rowCount(); ++row) {
+        const QTableWidgetItem* item = partsTable->item(row, 0);
+        if (item != nullptr && item->data(Qt::UserRole).toUInt() == partId) {
+            partsTable->selectRow(row);
+            partsTable->scrollToItem(item);
+            break;
+        }
     }
 }

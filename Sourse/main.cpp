@@ -4,6 +4,7 @@
 #include "../QTInterfase/headers/MainWindow.h"
 #include "../QTInterfase/headers/ThemeManager.h"
 #include "../Headers/ConsoleUI.h"
+#include "../Headers/Logger.h"
 #include "../Exeptions/AppException.h"
 #include <iostream>
 #include <cstring>
@@ -17,12 +18,14 @@ int main(int argc, char* argv[]) {
         }
     }
 
+    Logger::instance().info("App", consoleMode ? "Запуск в консольном режиме" : "Запуск GUI-приложения");
     if (consoleMode) {
         try {
             Storage storage;
             ConsoleUI console(storage);
             console.run();
         } catch (const AppException& ex) {
+            Logger::instance().error("App", QString("Критическая ошибка #%1: %2").arg(ex.getCode()).arg(QString::fromStdString(ex.what())));
             std::cerr << "[Fatal Error #" << ex.getCode() << "] " << ex.what() << "\n";
             return 1;
         }
@@ -36,7 +39,9 @@ int main(int argc, char* argv[]) {
         themeManager.loadAndApply();
         MainWindow window(themeManager);
         window.show();
-        return QApplication::exec();
+        const int exitCode = QApplication::exec();
+        Logger::instance().info("App", QString("Завершение работы приложения (код %1)").arg(exitCode));
+        return exitCode;
     } catch (const AppException& ex) {
         QMessageBox::critical(
             nullptr,

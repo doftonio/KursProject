@@ -2,64 +2,49 @@
 #define QRSCANNERDIALOG_H
 
 #include "../../Headers/Storage.h"
-#include "../../Headers/SerialScannerService.h"
 #include <QDialog>
-#include <QLineEdit>
 #include <QLabel>
-#include <QComboBox>
-#include <QPushButton>
 #include <QTimer>
-
-#ifdef HAS_QT_MULTIMEDIA
-#include <QCamera>
-#include <QMediaCaptureSession>
-#include <QVideoSink>
-#include <QVideoFrame>
-#endif
+#include <QKeyEvent>
+#include <QEvent>
 
 class QrScannerDialog : public QDialog {
     Q_OBJECT
 
+public:
+    enum class ScanMode {
+        Orders,
+        Parts
+    };
+
 private:
     const Storage& storage;
-    SerialScannerService* serialScanner;
+    ScanMode mode;
     unsigned int foundOrderId = 0;
+    unsigned int foundPartId = 0;
+    QString scanBuffer;
+    QTimer idleTimer;
 
-    QLabel* scannerStatusLabel;
-    QLabel* cameraStatusLabel;
-    QLineEdit* codeEdit;
-    QComboBox* cameraCombo;
-    QPushButton* toggleCameraBtn;
-    QLabel* previewLabel;
-    QLabel* statusLabel;
+    QLabel* stateLabel;
+    QLabel* resultLabel;
 
-#ifdef HAS_QT_MULTIMEDIA
-    QCamera* camera = nullptr;
-    QMediaCaptureSession* captureSession = nullptr;
-    QVideoSink* videoSink = nullptr;
-    QTimer decodeTimer;
-    bool cameraActive = false;
-    QImage latestFrame;
-#endif
+    void handleKeyPress(const QKeyEvent* event);
+    void processBuffer();
 
-    void refreshDevicesStatus() const;
-    void tryResolveCode(const QString& rawText, bool autoAcceptOnSuccess);
-    void startCamera() const;
-    void stopCamera() const;
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+    void showEvent(QShowEvent* event) override;
 
 private slots:
-    void onToggleCamera() const;
-    void onRescanDevices() const;
-    void onOpenClicked();
-    void onSerialStatusChanged(bool isConnected, const QString& statusText) const;
-    void onSerialCodeScanned(const QString& payload);
-    void onDecodeTimer() const;
+    void onIdleTimeout();
 
 public:
-    explicit QrScannerDialog(const Storage& storageRef, SerialScannerService* scannerRef = nullptr, QWidget* parent = nullptr);
+    explicit QrScannerDialog(const Storage& storageRef, ScanMode scanMode = ScanMode::Orders, QWidget* parent = nullptr);
     ~QrScannerDialog() override;
 
     unsigned int getFoundOrderId() const;
+    unsigned int getFoundPartId() const;
 };
 
 #endif

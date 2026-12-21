@@ -20,6 +20,7 @@ private:
     QTableWidget* partsTable;
     QPushButton* restockBtn;
     QPushButton* removeBtn;
+    QPushButton* qrBtn;
 
     void buildUi();
     void updateSelectionButtons();
@@ -31,6 +32,8 @@ private slots:
     void onRestockSelected();
     void onRemoveSelected();
     void onPartCellChanged(int row, int column);
+    void onShowPartQr();
+    void onScanPartQr();
     void onExportCsv();
     void onImportCsv();
 

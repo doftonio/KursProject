@@ -1,6 +1,7 @@
 #include "../headers/QrPreviewDialog.h"
 #include "../headers/UiHelpers.h"
 #include "../../Headers/QrCodeGenerator.h"
+#include "../../Headers/Logger.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -11,14 +12,31 @@
 #include <QClipboard>
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QPrinter>
+#include <QPrintDialog>
+#include <QPainter>
 
 QrPreviewDialog::QrPreviewDialog(const Order& order, QWidget* parent)
     : QDialog(parent),
-      orderId(order.getId()),
+      titleText(QString("QR-код заказа №%1").arg(order.getId())),
+      filePrefix(QString("Заказ_%1_QR").arg(order.getId())),
       payload(QrCodeGenerator::buildOrderQrPayload(order)),
       qrImage(QrCodeGenerator::renderImage(payload, 8, 3)) {
-    setWindowTitle(QString("QR-код заказа №%1").arg(orderId));
-    setMinimumWidth(360);
+    buildUi();
+}
+
+QrPreviewDialog::QrPreviewDialog(const SparePart& part, QWidget* parent)
+    : QDialog(parent),
+      titleText(QString("QR-код детали [%1]").arg(part.getSku())),
+      filePrefix(QString("Деталь_%1_QR").arg(part.getSku())),
+      payload(QrCodeGenerator::buildPartQrPayload(part)),
+      qrImage(QrCodeGenerator::renderImage(payload, 8, 3)) {
+    buildUi();
+}
+
+void QrPreviewDialog::buildUi() {
+    setWindowTitle(titleText);
+    setMinimumWidth(380);
 
     auto* layout = makeOwned<QVBoxLayout>(this);
     layout->setSpacing(10);
@@ -29,28 +47,27 @@ QrPreviewDialog::QrPreviewDialog(const Order& order, QWidget* parent)
     imageLabel->setStyleSheet("background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px; padding: 8px;");
     layout->addWidget(imageLabel, 0, Qt::AlignCenter);
 
-    auto* hint = makeOwned<QLabel>("Код для сканирования или быстрого поиска в строке фильтра (Ctrl+F):", this);
-    hint->setWordWrap(true);
-    layout->addWidget(hint);
-
     auto* payloadEdit = makeOwned<QLineEdit>(payload, this);
     payloadEdit->setReadOnly(true);
     layout->addWidget(payloadEdit);
 
     auto* btnRow = makeOwned<QHBoxLayout>();
-    auto* copyBtn = makeOwned<QPushButton>("Копировать код", this);
+    auto* copyBtn = makeOwned<QPushButton>("Копировать", this);
     auto* saveBtn = makeOwned<QPushButton>("Сохранить PNG...", this);
+    auto* printBtn = makeOwned<QPushButton>("Печать QR...", this);
     auto* closeBtn = makeOwned<QPushButton>("Закрыть", this);
     closeBtn->setObjectName("primaryBtn");
 
     btnRow->addWidget(copyBtn);
     btnRow->addWidget(saveBtn);
+    btnRow->addWidget(printBtn);
     btnRow->addStretch(1);
     btnRow->addWidget(closeBtn);
     layout->addLayout(btnRow);
 
     connect(copyBtn, &QPushButton::clicked, this, &QrPreviewDialog::onCopyPayload);
     connect(saveBtn, &QPushButton::clicked, this, &QrPreviewDialog::onSavePng);
+    connect(printBtn, &QPushButton::clicked, this, &QrPreviewDialog::onPrintQr);
     connect(closeBtn, &QPushButton::clicked, this, &QDialog::accept);
 }
 
@@ -62,10 +79,10 @@ void QrPreviewDialog::onCopyPayload() {
 }
 
 void QrPreviewDialog::onSavePng() {
-    const QString defaultPath = buildDefaultSavePath(QString("Заказ_%1_QR.png").arg(orderId));
+    const QString defaultPath = buildDefaultSavePath(filePrefix + ".png");
     const QString fileName = QFileDialog::getSaveFileName(
         this,
-        "Сохранить QR-код заказа",
+        "Сохранить QR-код",
         defaultPath,
         "Изображения PNG (*.png)"
     );
@@ -78,4 +95,28 @@ void QrPreviewDialog::onSavePng() {
     } else {
         QMessageBox::warning(this, "Ошибка", "Не удалось сохранить файл изображения.");
     }
+}
+
+void QrPreviewDialog::onPrintQr() {
+    QPrinter printer(QPrinter::HighResolution);
+    QPrintDialog printDialog(&printer, this);
+    printDialog.setWindowTitle("Печать QR-кода");
+    if (printDialog.exec() != QDialog::Accepted) {
+        return;
+    }
+
+    QPainter painter(&printer);
+    if (!painter.isActive()) {
+        QMessageBox::warning(this, "Ошибка печати", "Не удалось начать печать на выбранном принтере.");
+        return;
+    }
+
+    const QRect pageRect = printer.pageRect(QPrinter::DevicePixel).toRect();
+    const int targetSize = std::min(pageRect.width(), pageRect.height()) / 3;
+    const QImage scaled = qrImage.scaled(targetSize, targetSize, Qt::KeepAspectRatio, Qt::FastTransformation);
+    const int x = pageRect.x() + (pageRect.width() - scaled.width()) / 2;
+    const int y = pageRect.y() + (pageRect.height() - scaled.height()) / 4;
+    painter.drawImage(x, y, scaled);
+    painter.end();
+    Logger::instance().action("QR", QString("Отправлен на печать QR-код: %1").arg(payload));
 }

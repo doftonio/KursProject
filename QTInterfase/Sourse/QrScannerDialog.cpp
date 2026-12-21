@@ -1,256 +1,175 @@
 #include "../headers/QrScannerDialog.h"
 #include "../headers/UiHelpers.h"
 #include "../../Headers/QrCodeGenerator.h"
+#include "../../Headers/Logger.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
-#include <QGroupBox>
-#include <QPixmap>
+#include <QPushButton>
+#include <QFrame>
+#include <QApplication>
+#include <QShowEvent>
 
-#ifdef HAS_QT_MULTIMEDIA
-#include <QMediaDevices>
-#include <QCameraDevice>
-#endif
-
-QrScannerDialog::QrScannerDialog(const Storage& storageRef, SerialScannerService* scannerRef, QWidget* parent)
-    : QDialog(parent), storage(storageRef), serialScanner(scannerRef) {
-    setWindowTitle("Сканирование QR-кода заказа");
-    setMinimumWidth(500);
+QrScannerDialog::QrScannerDialog(const Storage& storageRef, ScanMode scanMode, QWidget* parent)
+    : QDialog(parent), storage(storageRef), mode(scanMode) {
+    setWindowTitle(mode == ScanMode::Parts ? "Сканирование QR-кода детали" : "Сканирование QR-кода заказа");
+    setMinimumSize(460, 260);
+    setFocusPolicy(Qt::StrongFocus);
 
     auto* layout = makeOwned<QVBoxLayout>(this);
+    layout->setContentsMargins(14, 14, 14, 14);
     layout->setSpacing(10);
 
-    auto* devicesGroup = makeOwned<QGroupBox>("Автоопределение устройств", this);
-    auto* devLayout = makeOwned<QVBoxLayout>(devicesGroup);
-    devLayout->setSpacing(6);
+    auto* card = makeOwned<QFrame>(this);
+    card->setStyleSheet("border: 2px dashed #2563EB; border-radius: 10px;");
+    auto* cardLayout = makeOwned<QVBoxLayout>(card);
+    cardLayout->setContentsMargins(20, 20, 20, 20);
+    cardLayout->setSpacing(8);
+    cardLayout->addStretch(1);
 
-    scannerStatusLabel = makeOwned<QLabel>(devicesGroup);
-    cameraStatusLabel = makeOwned<QLabel>(devicesGroup);
-    auto* rescanBtn = makeOwned<QPushButton>("Обновить поиск устройств", devicesGroup);
+    stateLabel = makeOwned<QLabel>("Ожидание сканирования...", card);
+    stateLabel->setAlignment(Qt::AlignCenter);
+    stateLabel->setStyleSheet("font-size: 14pt; font-weight: bold; color: #2563EB; border: none;");
 
-    devLayout->addWidget(scannerStatusLabel);
-    devLayout->addWidget(cameraStatusLabel);
-    devLayout->addWidget(rescanBtn, 0, Qt::AlignLeft);
-    layout->addWidget(devicesGroup);
+    const QString hintText = (mode == ScanMode::Parts)
+        ? "Наведите USB-сканер на QR-код детали."
+        : "Наведите USB-сканер на QR-код заказа.";
+    auto* hintLabel = makeOwned<QLabel>(hintText, card);
+    hintLabel->setAlignment(Qt::AlignCenter);
+    hintLabel->setWordWrap(true);
+    hintLabel->setStyleSheet("border: none; color: #64748B;");
 
-    auto* hidGroup = makeOwned<QGroupBox>("USB-сканер (HID / клавиатурный ввод) или ручной ввод", this);
-    auto* hidLayout = makeOwned<QVBoxLayout>(hidGroup);
-    auto* hint = makeOwned<QLabel>(
-        "Наведите сканер на QR-код (раскладка клавиатуры определяется автоматически) или введите номер заказа:",
-        hidGroup
-    );
-    hint->setWordWrap(true);
-    codeEdit = makeOwned<QLineEdit>(hidGroup);
-    codeEdit->setPlaceholderText("Например: RW|ID:4|SN:876456|ST:0|SUM:62.50 или номер 4");
-    hidLayout->addWidget(hint);
-    hidLayout->addWidget(codeEdit);
-    layout->addWidget(hidGroup);
+    cardLayout->addWidget(stateLabel);
+    cardLayout->addWidget(hintLabel);
+    cardLayout->addStretch(1);
+    layout->addWidget(card, 1);
 
-    auto* camGroup = makeOwned<QGroupBox>("Сканирование с камеры", this);
-    auto* camLayout = makeOwned<QVBoxLayout>(camGroup);
-
-    auto* camTopRow = makeOwned<QHBoxLayout>();
-    cameraCombo = makeOwned<QComboBox>(camGroup);
-    toggleCameraBtn = makeOwned<QPushButton>("Включить камеру", camGroup);
-    camTopRow->addWidget(cameraCombo, 1);
-    camTopRow->addWidget(toggleCameraBtn);
-
-    previewLabel = makeOwned<QLabel>(camGroup);
-    previewLabel->setAlignment(Qt::AlignCenter);
-    previewLabel->setMinimumHeight(210);
-    previewLabel->setText("Камера выключена");
-    previewLabel->setStyleSheet("border: 1px dashed #94A3B8; border-radius: 6px; padding: 8px;");
-
-    camLayout->addLayout(camTopRow);
-    camLayout->addWidget(previewLabel);
-    layout->addWidget(camGroup);
-
-    statusLabel = makeOwned<QLabel>(this);
-    statusLabel->setWordWrap(true);
-    layout->addWidget(statusLabel);
+    resultLabel = makeOwned<QLabel>(this);
+    resultLabel->setAlignment(Qt::AlignCenter);
+    resultLabel->setWordWrap(true);
+    layout->addWidget(resultLabel);
 
     auto* btnRow = makeOwned<QHBoxLayout>();
-    auto* openBtn = makeOwned<QPushButton>("Открыть заказ", this);
-    openBtn->setObjectName("primaryBtn");
     auto* cancelBtn = makeOwned<QPushButton>("Закрыть", this);
-
+    cancelBtn->setFocusPolicy(Qt::NoFocus);
     btnRow->addStretch(1);
-    btnRow->addWidget(openBtn);
     btnRow->addWidget(cancelBtn);
     layout->addLayout(btnRow);
 
-    connect(rescanBtn, &QPushButton::clicked, this, &QrScannerDialog::onRescanDevices);
-    connect(toggleCameraBtn, &QPushButton::clicked, this, &QrScannerDialog::onToggleCamera);
-    connect(openBtn, &QPushButton::clicked, this, &QrScannerDialog::onOpenClicked);
-    connect(codeEdit, &QLineEdit::returnPressed, this, &QrScannerDialog::onOpenClicked);
+    idleTimer.setSingleShot(true);
+    idleTimer.setInterval(1000);
+    connect(&idleTimer, &QTimer::timeout, this, &QrScannerDialog::onIdleTimeout);
     connect(cancelBtn, &QPushButton::clicked, this, &QDialog::reject);
 
-    if (serialScanner != nullptr) {
-        connect(serialScanner, &SerialScannerService::statusChanged, this, &QrScannerDialog::onSerialStatusChanged);
-        connect(serialScanner, &SerialScannerService::codeScanned, this, &QrScannerDialog::onSerialCodeScanned);
+    if (qApp != nullptr) {
+        qApp->installEventFilter(this);
     }
-
-#ifdef HAS_QT_MULTIMEDIA
-    decodeTimer.setInterval(180);
-    connect(&decodeTimer, &QTimer::timeout, this, &QrScannerDialog::onDecodeTimer);
-#endif
-
-    refreshDevicesStatus();
-    codeEdit->setFocus();
 }
 
 QrScannerDialog::~QrScannerDialog() {
-    stopCamera();
+    if (qApp != nullptr) {
+        qApp->removeEventFilter(this);
+    }
+}
+
+void QrScannerDialog::showEvent(QShowEvent* event) {
+    QDialog::showEvent(event);
+    activateWindow();
+    setFocus(Qt::ActiveWindowFocusReason);
 }
 
 unsigned int QrScannerDialog::getFoundOrderId() const {
     return foundOrderId;
 }
 
-void QrScannerDialog::refreshDevicesStatus() const {
-    if (serialScanner != nullptr) {
-        onSerialStatusChanged(serialScanner->isConnected(), serialScanner->getStatusText());
-    } else {
-        scannerStatusLabel->setStyleSheet("color: #64748B;");
-        scannerStatusLabel->setText("COM-сканер: не обнаружен (доступен USB HID ввод)");
-    }
+unsigned int QrScannerDialog::getFoundPartId() const {
+    return foundPartId;
+}
 
-#ifdef HAS_QT_MULTIMEDIA
-    cameraCombo->clear();
-    const auto cameras = QMediaDevices::videoInputs();
-    if (cameras.isEmpty()) {
-        cameraCombo->addItem("Камера не найдена");
-        cameraCombo->setEnabled(false);
-        toggleCameraBtn->setEnabled(false);
-        cameraStatusLabel->setStyleSheet("color: #DC2626;");
-        cameraStatusLabel->setText("Камера: не обнаружена");
-    } else {
-        for (const auto& cam : cameras) {
-            cameraCombo->addItem(cam.description(), cam.id());
+bool QrScannerDialog::eventFilter(QObject* watched, QEvent* event) {
+    if (isVisible() && isActiveWindow() && event->type() == QEvent::KeyPress) {
+        const auto* keyEvent = static_cast<const QKeyEvent*>(event);
+        if (!keyEvent->isAutoRepeat()) {
+            handleKeyPress(keyEvent);
         }
-        cameraCombo->setEnabled(true);
-        toggleCameraBtn->setEnabled(true);
-        cameraStatusLabel->setStyleSheet("color: #059669;");
-        cameraStatusLabel->setText(QString("Камера: обнаружена (%1 шт.)").arg(cameras.size()));
+        return true;
     }
-#else
-    cameraCombo->clear();
-    cameraCombo->addItem("Модуль Qt Multimedia не установлен");
-    cameraCombo->setEnabled(false);
-    toggleCameraBtn->setEnabled(false);
-    cameraStatusLabel->setStyleSheet("color: #D97706;");
-    cameraStatusLabel->setText("Камера: модуль Qt Multimedia не установлен при сборке");
-#endif
+    return QDialog::eventFilter(watched, event);
 }
 
-void QrScannerDialog::onRescanDevices() const {
-    if (serialScanner != nullptr) {
-        serialScanner->rescanNow();
-    }
-    refreshDevicesStatus();
+void QrScannerDialog::keyPressEvent(QKeyEvent* event) {
+    handleKeyPress(event);
 }
 
-void QrScannerDialog::onSerialStatusChanged(bool isConnected, const QString& statusText) const {
-    scannerStatusLabel->setStyleSheet(isConnected ? "color: #059669; font-weight: bold;" : "color: #64748B;");
-    scannerStatusLabel->setText(statusText);
-}
-
-void QrScannerDialog::onSerialCodeScanned(const QString& payload) {
-    codeEdit->setText(payload);
-    tryResolveCode(payload, true);
-}
-
-void QrScannerDialog::startCamera() const {
-#ifdef HAS_QT_MULTIMEDIA
-    const auto cameras = QMediaDevices::videoInputs();
-    const int idx = cameraCombo->currentIndex();
-    if (idx < 0 || idx >= cameras.size()) {
+void QrScannerDialog::handleKeyPress(const QKeyEvent* event) {
+    if (event->key() == Qt::Key_Escape) {
+        reject();
         return;
     }
 
-    stopCamera();
-    camera = makeOwned<QCamera>(cameras[idx], this);
-    captureSession = makeOwned<QMediaCaptureSession>(this);
-    videoSink = makeOwned<QVideoSink>(this);
+    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+        idleTimer.stop();
+        processBuffer();
+        return;
+    }
 
-    captureSession->setCamera(camera);
-    captureSession->setVideoSink(videoSink);
+    if (event->key() == Qt::Key_Shift || event->key() == Qt::Key_Control ||
+        event->key() == Qt::Key_Alt || event->key() == Qt::Key_CapsLock ||
+        event->key() == Qt::Key_Meta || event->key() == Qt::Key_Tab) {
+        return;
+    }
 
-    connect(videoSink, &QVideoSink::videoFrameChanged, this, [this](const QVideoFrame& frame) {
-        if (!frame.isValid()) {
+    const bool shiftPressed = (event->modifiers() & Qt::ShiftModifier) != 0;
+    const QChar ch = QrCodeGenerator::mapKeyEventToAscii(
+        event->key(),
+        static_cast<int>(event->nativeScanCode()),
+        shiftPressed,
+        event->text()
+    );
+    if (!ch.isNull() && ch.isPrint()) {
+        scanBuffer.append(ch);
+        stateLabel->setText("Чтение кода...");
+        resultLabel->clear();
+        idleTimer.start();
+    }
+}
+
+void QrScannerDialog::onIdleTimeout() {
+    processBuffer();
+}
+
+void QrScannerDialog::processBuffer() {
+    const QString raw = scanBuffer.trimmed();
+    scanBuffer.clear();
+    stateLabel->setText("Ожидание сканирования...");
+
+    if (raw.isEmpty()) {
+        return;
+    }
+
+    const QString normalized = QrCodeGenerator::normalizeScannerLayout(raw);
+
+    if (mode == ScanMode::Parts) {
+        unsigned int partId = QrCodeGenerator::parsePartIdFromQrPayload(normalized);
+        if (partId == 0U) {
+            bool ok = false;
+            const unsigned int parsedNum = normalized.toUInt(&ok);
+            if (ok && parsedNum > 0U) {
+                partId = parsedNum;
+            }
+        }
+        if (partId == 0U) {
+            resultLabel->setStyleSheet("color: #DC2626; font-weight: 600;");
+            resultLabel->setText(QString("Код детали не распознан: %1").arg(normalized.left(40)));
             return;
         }
-        QImage img = frame.toImage();
-        if (!img.isNull()) {
-            latestFrame = img;
-            previewLabel->setPixmap(QPixmap::fromImage(img).scaled(
-                previewLabel->size(),
-                Qt::KeepAspectRatio,
-                Qt::FastTransformation
-            ));
+        if (storage.getParts().findById(partId) == nullptr) {
+            resultLabel->setStyleSheet("color: #DC2626; font-weight: 600;");
+            resultLabel->setText(QString("Деталь ID %1 не найдена на складе.").arg(partId));
+            return;
         }
-    });
-
-    camera->start();
-    cameraActive = true;
-    toggleCameraBtn->setText("Остановить камеру");
-    statusLabel->setStyleSheet("color: #2563EB;");
-    statusLabel->setText("Наведите камеру на QR-код заказа...");
-    decodeTimer.start();
-#endif
-}
-
-void QrScannerDialog::stopCamera() const {
-#ifdef HAS_QT_MULTIMEDIA
-    decodeTimer.stop();
-    if (camera != nullptr) {
-        camera->stop();
-        camera->deleteLater();
-        camera = nullptr;
-    }
-    if (captureSession != nullptr) {
-        captureSession->deleteLater();
-        captureSession = nullptr;
-    }
-    if (videoSink != nullptr) {
-        videoSink->deleteLater();
-        videoSink = nullptr;
-    }
-    latestFrame = QImage();
-    cameraActive = false;
-    toggleCameraBtn->setText("Включить камеру");
-    previewLabel->clear();
-    previewLabel->setText("Камера выключена");
-#endif
-}
-
-void QrScannerDialog::onToggleCamera() const {
-#ifdef HAS_QT_MULTIMEDIA
-    if (cameraActive) {
-        stopCamera();
-    } else {
-        startCamera();
-    }
-#endif
-}
-
-void QrScannerDialog::onDecodeTimer() const {
-#ifdef HAS_QT_MULTIMEDIA
-    if (!cameraActive || latestFrame.isNull()) {
-        return;
-    }
-    const QString decoded = QrCodeGenerator::decodeFromImage(latestFrame);
-    if (!decoded.isEmpty()) {
-        codeEdit->setText(decoded);
-        tryResolveCode(decoded, true);
-    }
-#endif
-}
-
-void QrScannerDialog::tryResolveCode(const QString& rawText, bool autoAcceptOnSuccess) {
-    const QString normalized = QrCodeGenerator::normalizeScannerLayout(rawText.trimmed());
-    if (normalized.isEmpty()) {
-        statusLabel->setStyleSheet("color: #DC2626;");
-        statusLabel->setText("Введите строку QR-кода или наведите сканер/камеру.");
+        foundPartId = partId;
+        Logger::instance().action("QR", QString("Сканирована деталь ID #%1").arg(partId));
+        accept();
         return;
     }
 
@@ -264,26 +183,18 @@ void QrScannerDialog::tryResolveCode(const QString& rawText, bool autoAcceptOnSu
     }
 
     if (orderId == 0U) {
-        statusLabel->setStyleSheet("color: #DC2626;");
-        statusLabel->setText("Не удалось распознать номер заказа в коде.");
+        resultLabel->setStyleSheet("color: #DC2626; font-weight: 600;");
+        resultLabel->setText(QString("Код не распознан: %1").arg(normalized.left(40)));
         return;
     }
 
     if (storage.findOrderById(orderId) == nullptr) {
-        statusLabel->setStyleSheet("color: #DC2626;");
-        statusLabel->setText(QString("Заказ №%1 не найден в базе данных.").arg(orderId));
+        resultLabel->setStyleSheet("color: #DC2626; font-weight: 600;");
+        resultLabel->setText(QString("Заказ №%1 не найден в базе данных.").arg(orderId));
         return;
     }
 
     foundOrderId = orderId;
-    statusLabel->setStyleSheet("color: #059669;");
-    statusLabel->setText(QString("Найден заказ №%1.").arg(orderId));
-    if (autoAcceptOnSuccess) {
-        stopCamera();
-        accept();
-    }
-}
-
-void QrScannerDialog::onOpenClicked() {
-    tryResolveCode(codeEdit->text(), true);
+    Logger::instance().action("QR", QString("Сканирован заказ №%1").arg(orderId));
+    accept();
 }

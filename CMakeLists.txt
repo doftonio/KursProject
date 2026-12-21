@@ -7,7 +7,6 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets PrintSupport)
-find_package(Qt6 QUIET OPTIONAL_COMPONENTS Multimedia SerialPort)
 
 set(PROJECT_SOURCES
     Exeptions/AppException.h
@@ -43,7 +42,7 @@ set(PROJECT_SOURCES
     Headers/ConsoleUI.h
     Headers/QrCodeGenerator.h
     Headers/CsvService.h
-    Headers/SerialScannerService.h
+    Headers/Logger.h
     Sourse/Person.cpp
     Sourse/Client.cpp
     Sourse/Master.cpp
@@ -67,7 +66,7 @@ set(PROJECT_SOURCES
     Sourse/ConsoleUI.cpp
     Sourse/QrCodeGenerator.cpp
     Sourse/CsvService.cpp
-    Sourse/SerialScannerService.cpp
+    Sourse/Logger.cpp
     Sourse/main.cpp
     QTInterfase/headers/UiHelpers.h
     QTInterfase/headers/ThemeManager.h
@@ -114,15 +113,5 @@ target_link_libraries(RepairWorkshop PRIVATE
     Qt6::Widgets
     Qt6::PrintSupport
 )
-
-if(TARGET Qt6::Multimedia)
-    target_link_libraries(RepairWorkshop PRIVATE Qt6::Multimedia)
-    target_compile_definitions(RepairWorkshop PRIVATE HAS_QT_MULTIMEDIA)
-endif()
-
-if(TARGET Qt6::SerialPort)
-    target_link_libraries(RepairWorkshop PRIVATE Qt6::SerialPort)
-    target_compile_definitions(RepairWorkshop PRIVATE HAS_QT_SERIALPORT)
-endif()
 
 qt_finalize_executable(RepairWorkshop)

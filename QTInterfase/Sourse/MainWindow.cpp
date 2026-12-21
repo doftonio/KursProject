@@ -2,6 +2,7 @@
 #include "../headers/OrderDialog.h"
 #include "../headers/SettingsDialog.h"
 #include "../headers/QrScannerDialog.h"
+#include "../headers/QrPreviewDialog.h"
 #include "../headers/UiHelpers.h"
 #include "../../Headers/WorkshopSearchService.h"
 #include "../../Headers/WorkshopReportService.h"
@@ -91,7 +92,6 @@ MainWindow::MainWindow(ThemeManager& themeRef, QWidget* parent)
     setupConnections();
     refreshOrdersTables();
     onTabChanged(0);
-    serialScanner.startMonitoring();
 }
 
 
@@ -114,6 +114,7 @@ QWidget* MainWindow::createTopActionBar() {
 
     orderActions.receiptBtn = makeOwned<QPushButton>("Квитанция приёма", actionFrame);
     orderActions.warrantyBtn = makeOwned<QPushButton>("Гарантийный акт", actionFrame);
+    orderActions.qrLabelBtn = makeOwned<QPushButton>("QR-код заказа", actionFrame);
     orderActions.scanQrBtn = makeOwned<QPushButton>("Сканировать QR", actionFrame);
     orderActions.exportCsvBtn = makeOwned<QPushButton>("Экспорт CSV...", actionFrame);
 
@@ -123,6 +124,7 @@ QWidget* MainWindow::createTopActionBar() {
     barLayout->addWidget(sepFirst);
     barLayout->addWidget(orderActions.receiptBtn);
     barLayout->addWidget(orderActions.warrantyBtn);
+    barLayout->addWidget(orderActions.qrLabelBtn);
     barLayout->addStretch(1);
     barLayout->addWidget(orderActions.scanQrBtn);
     barLayout->addWidget(orderActions.exportCsvBtn);
@@ -132,6 +134,7 @@ QWidget* MainWindow::createTopActionBar() {
     connect(orderActions.statusBtn, &QPushButton::clicked, this, &MainWindow::onChangeOrderStatus);
     connect(orderActions.receiptBtn, &QPushButton::clicked, this, &MainWindow::onExportAcceptanceReceiptPdf);
     connect(orderActions.warrantyBtn, &QPushButton::clicked, this, &MainWindow::onExportWarrantyPdf);
+    connect(orderActions.qrLabelBtn, &QPushButton::clicked, this, &MainWindow::onShowOrderQr);
     connect(orderActions.scanQrBtn, &QPushButton::clicked, this, &MainWindow::onScanQr);
     connect(orderActions.exportCsvBtn, &QPushButton::clicked, this, &MainWindow::onExportOrdersCsv);
 
@@ -144,15 +147,11 @@ QWidget* MainWindow::createSystemCornerBar() {
     cornerLayout->setContentsMargins(0, 0, 0, 0);
     cornerLayout->setSpacing(0);
 
-    scannerStatusLabel = makeOwned<QLabel>("Сканер: не обнаружен", cornerWrap);
-    scannerStatusLabel->setStyleSheet("padding: 0 10px; font-weight: 600; color: #64748B;");
-
     auto* backupBtn = makeOwned<QPushButton>("Резервная копия", cornerWrap);
     backupBtn->setObjectName("cornerLeftBtn");
     auto* settingsBtn = makeOwned<QPushButton>("Настройки программы", cornerWrap);
     settingsBtn->setObjectName("cornerRightBtn");
 
-    cornerLayout->addWidget(scannerStatusLabel);
     cornerLayout->addWidget(backupBtn);
     cornerLayout->addWidget(settingsBtn);
 
@@ -297,8 +296,6 @@ void MainWindow::setupConnections() {
     connect(statusFilterCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &MainWindow::onFilterChanged);
     connect(searchEdit, &QLineEdit::textChanged, this, &MainWindow::onFilterChanged);
     connect(archiveSearchEdit, &QLineEdit::textChanged, this, &MainWindow::onFilterChanged);
-    connect(&serialScanner, &SerialScannerService::statusChanged, this, &MainWindow::onSerialScannerStatusChanged);
-    connect(&serialScanner, &SerialScannerService::codeScanned, this, &MainWindow::onSerialCodeScanned);
     connect(searchEdit, &QLineEdit::returnPressed, this, &MainWindow::onSearchReturnPressed);
     connect(archiveSearchEdit, &QLineEdit::returnPressed, this, &MainWindow::onSearchReturnPressed);
     const auto* findShortcut = makeOwned<QShortcut>(QKeySequence::Find, this);
@@ -404,6 +401,9 @@ void MainWindow::updateOrderActionButtonsState() {
 
     orderActions.warrantyBtn->setVisible(isOrderTab);
     orderActions.warrantyBtn->setEnabled(hasSelectedOrder);
+
+    orderActions.qrLabelBtn->setVisible(isOrderTab);
+    orderActions.qrLabelBtn->setEnabled(hasSelectedOrder);
 
     orderActions.exportCsvBtn->setVisible(isOrderTab);
     orderActions.scanQrBtn->setVisible(isOrderTab);
@@ -646,7 +646,7 @@ void MainWindow::onExportOrdersCsv() {
 }
 
 void MainWindow::onScanQr() {
-    QrScannerDialog scanner(storage, &serialScanner, this);
+    QrScannerDialog scanner(storage, QrScannerDialog::ScanMode::Orders, this);
     if (scanner.exec() == QDialog::Accepted) {
         const unsigned int orderId = scanner.getFoundOrderId();
         if (orderId > 0 && storage.findOrderById(orderId) != nullptr) {
@@ -659,27 +659,13 @@ void MainWindow::onScanQr() {
     }
 }
 
-void MainWindow::onSerialScannerStatusChanged(bool isConnected, const QString& statusText) {
-    if (scannerStatusLabel == nullptr) {
+void MainWindow::onShowOrderQr() {
+    const unsigned int selectedId = getSelectedOrderId();
+    if (selectedId == 0) {
         return;
     }
-    scannerStatusLabel->setStyleSheet(
-        isConnected
-            ? "padding: 0 10px; font-weight: bold; color: #059669;"
-            : "padding: 0 10px; font-weight: 600; color: #64748B;"
-    );
-    scannerStatusLabel->setText(statusText);
-}
-
-void MainWindow::onSerialCodeScanned(const QString& payload) {
-    if (isActiveWindow()) {
-        const unsigned int qrOrderId = QrCodeGenerator::parseOrderIdFromQrPayload(payload);
-        if (qrOrderId > 0 && storage.findOrderById(qrOrderId) != nullptr) {
-            OrderDialog dialog(storage, qrOrderId, this);
-            dialog.exec();
-            refreshOrdersTables();
-            workersTab->refreshTable();
-            warehouseTab->refreshTable();
-        }
+    if (const Order* order = storage.findOrderById(selectedId); order != nullptr) {
+        QrPreviewDialog dlg(*order, this);
+        dlg.exec();
     }
 }

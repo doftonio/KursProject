@@ -194,20 +194,20 @@ namespace {
             auto getBit = [bits](int i) { return ((bits >> i) & 1) != 0; };
 
             for (int i = 0; i <= 5; ++i) {
-                setFunc(8, i, getBit(i));
+                setFunc(8, i, getBit(14 - i));
             }
-            setFunc(8, 7, getBit(6));
+            setFunc(8, 7, getBit(8));
             setFunc(8, 8, getBit(7));
-            setFunc(7, 8, getBit(8));
+            setFunc(7, 8, getBit(6));
             for (int i = 9; i < 15; ++i) {
-                setFunc(14 - i, 8, getBit(i));
+                setFunc(14 - i, 8, getBit(14 - i));
             }
 
-            for (int i = 0; i < 8; ++i) {
-                setFunc(size - 1 - i, 8, getBit(i));
+            for (int i = 0; i < 7; ++i) {
+                setFunc(size - 1 - i, 8, getBit(14 - i));
             }
-            for (int i = 8; i < 15; ++i) {
-                setFunc(8, size - 15 + i, getBit(i));
+            for (int i = 7; i < 15; ++i) {
+                setFunc(8, size - 15 + i, getBit(14 - i));
             }
             setFunc(size - 8, 8, true);
         }
@@ -329,13 +329,13 @@ namespace {
         };
         int fmtBits = 0;
         for (int i = 0; i <= 5; ++i) {
-            fmtBits |= (readMod(8, i) << i);
+            fmtBits |= (readMod(8, i) << (14 - i));
         }
-        fmtBits |= (readMod(8, 7) << 6);
+        fmtBits |= (readMod(8, 7) << 8);
         fmtBits |= (readMod(8, 8) << 7);
-        fmtBits |= (readMod(7, 8) << 8);
+        fmtBits |= (readMod(7, 8) << 6);
         for (int i = 9; i < 15; ++i) {
-            fmtBits |= (readMod(14 - i, 8) << i);
+            fmtBits |= (readMod(14 - i, 8) << (14 - i));
         }
         return ((fmtBits ^ 0x5412) >> 10) & 0x7;
     }
@@ -582,10 +582,10 @@ QString QrCodeGenerator::buildOrderQrPayload(const Order& order) {
 }
 
 QString QrCodeGenerator::normalizeScannerLayout(const QString& text) {
-    static const auto ruLower = QString::fromUtf8("йцукенгшщзхъфывапролджэячсмитьбю");
-    static const auto enLower = QStringLiteral("qwertyuiop[]asdfghjkl;'zxcvbnm,.");
-    static const auto ruUpper = QString::fromUtf8("ЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮ");
-    static const auto enUpper = QStringLiteral("QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>");
+    static const auto ruLower = QString::fromUtf8("йцукенгшщзхъфывапролджэячсмитьбюё");
+    static const auto enLower = QStringLiteral("qwertyuiop[]asdfghjkl;'zxcvbnm,.`");
+    static const auto ruUpper = QString::fromUtf8("ЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮЁ");
+    static const auto enUpper = QStringLiteral("QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>~");
 
     QString out;
     out.reserve(text.size());
@@ -596,13 +596,76 @@ QString QrCodeGenerator::normalizeScannerLayout(const QString& text) {
             out.append(enUpper[idxU]);
         } else if (ch == QChar(0x2116)) {
             out.append('#');
-        } else if (ch == QChar('\\')) {
+        } else if (ch == QChar('\\') || ch == QChar('/')) {
             out.append('|');
+        } else if (ch == QChar(',')) {
+            out.append('.');
         } else {
             out.append(ch);
         }
     }
     return out;
+}
+
+QChar QrCodeGenerator::mapKeyEventToAscii(int key, int nativeScanCode, bool shiftPressed, const QString& fallbackText) {
+    switch (nativeScanCode) {
+        case 0x02: return shiftPressed ? '!' : '1';
+        case 0x03: return shiftPressed ? '@' : '2';
+        case 0x04: return shiftPressed ? '#' : '3';
+        case 0x05: return shiftPressed ? '$' : '4';
+        case 0x06: return shiftPressed ? '%' : '5';
+        case 0x07: return shiftPressed ? '^' : '6';
+        case 0x08: return shiftPressed ? '&' : '7';
+        case 0x09: return shiftPressed ? '*' : '8';
+        case 0x0A: return shiftPressed ? '(' : '9';
+        case 0x0B: return shiftPressed ? ')' : '0';
+        case 0x0C: return shiftPressed ? '_' : '-';
+        case 0x0D: return shiftPressed ? '+' : '=';
+        case 0x10: return shiftPressed ? 'Q' : 'q';
+        case 0x11: return shiftPressed ? 'W' : 'w';
+        case 0x12: return shiftPressed ? 'E' : 'e';
+        case 0x13: return shiftPressed ? 'R' : 'r';
+        case 0x14: return shiftPressed ? 'T' : 't';
+        case 0x15: return shiftPressed ? 'Y' : 'y';
+        case 0x16: return shiftPressed ? 'U' : 'u';
+        case 0x17: return shiftPressed ? 'I' : 'i';
+        case 0x18: return shiftPressed ? 'O' : 'o';
+        case 0x19: return shiftPressed ? 'P' : 'p';
+        case 0x1A: return shiftPressed ? '{' : '[';
+        case 0x1B: return shiftPressed ? '}' : ']';
+        case 0x1E: return shiftPressed ? 'A' : 'a';
+        case 0x1F: return shiftPressed ? 'S' : 's';
+        case 0x20: return shiftPressed ? 'D' : 'd';
+        case 0x21: return shiftPressed ? 'F' : 'f';
+        case 0x22: return shiftPressed ? 'G' : 'g';
+        case 0x23: return shiftPressed ? 'H' : 'h';
+        case 0x24: return shiftPressed ? 'J' : 'j';
+        case 0x25: return shiftPressed ? 'K' : 'k';
+        case 0x26: return shiftPressed ? 'L' : 'l';
+        case 0x27: return shiftPressed ? ':' : ';';
+        case 0x28: return shiftPressed ? '"' : '\'';
+        case 0x29: return shiftPressed ? '~' : '`';
+        case 0x2B: return shiftPressed ? '|' : '\\';
+        case 0x2C: return shiftPressed ? 'Z' : 'z';
+        case 0x2D: return shiftPressed ? 'X' : 'x';
+        case 0x2E: return shiftPressed ? 'C' : 'c';
+        case 0x2F: return shiftPressed ? 'V' : 'v';
+        case 0x30: return shiftPressed ? 'B' : 'b';
+        case 0x31: return shiftPressed ? 'N' : 'n';
+        case 0x32: return shiftPressed ? 'M' : 'm';
+        case 0x33: return shiftPressed ? '<' : ',';
+        case 0x34: return shiftPressed ? '>' : '.';
+        case 0x35: return shiftPressed ? '?' : '/';
+        case 0x39: return ' ';
+        default: break;
+    }
+    if (key >= 0x20 && key <= 0x7E) {
+        return QChar(key);
+    }
+    if (!fallbackText.isEmpty()) {
+        return normalizeScannerLayout(fallbackText).at(0);
+    }
+    return QChar();
 }
 
 unsigned int QrCodeGenerator::parseOrderIdFromQrPayload(const QString& text) {
@@ -631,4 +694,26 @@ QString QrCodeGenerator::decodeFromImage(const QImage& image) {
         }
     }
     return {};
+}
+
+QString QrCodeGenerator::buildPartQrPayload(const SparePart& part) {
+    QString sku = part.getSku().trimmed();
+    sku.replace('|', '/');
+    if (sku.size() > 20) {
+        sku = sku.left(20);
+    }
+    return QString("RWP|ID:%1|SKU:%2")
+        .arg(part.getId())
+        .arg(sku);
+}
+
+unsigned int QrCodeGenerator::parsePartIdFromQrPayload(const QString& text) {
+    const QString trimmed = normalizeScannerLayout(text.trimmed());
+    static const QRegularExpression kRegex(R"(^RWP\|ID:(\d+)\b)", QRegularExpression::CaseInsensitiveOption);
+    if (const auto match = kRegex.match(trimmed); match.hasMatch()) {
+        bool ok = false;
+        const unsigned int parsed = match.captured(1).toUInt(&ok);
+        return ok ? parsed : 0U;
+    }
+    return 0U;
 }

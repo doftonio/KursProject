@@ -1,6 +1,7 @@
 #include "../Headers/AccountingLedger.h"
 #include "../Headers/JsonFileHelper.h"
 #include "../Headers/InputValidator.h"
+#include "../Headers/Logger.h"
 #include "../Exeptions/InvalidInputDataException.h"
 #include "../Exeptions/EntityNotFoundException.h"
 #include <QJsonDocument>
@@ -97,6 +98,7 @@ void AccountingLedger::setPayrollParameters(double minBase, double share) {
     masterSharedMinBase = minBase;
     pieceworkShare = share;
     saveToDisk();
+    Logger::instance().action("Accounting", QString("Обновлены параметры оплаты: база=%1, доля=%2").arg(minBase, 0, 'f', 2).arg(share, 0, 'f', 2));
 }
 
 void AccountingLedger::updateStaffEmployeeRow(unsigned int staffId, const QString& name, const QString& position, double fixedSalary, double rateMultiplier) {

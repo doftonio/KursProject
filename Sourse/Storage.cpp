@@ -1,6 +1,7 @@
 #include "../Headers/Storage.h"
 #include "../Headers/WorkshopSearchService.h"
 #include "../Headers/InputValidator.h"
+#include "../Headers/Logger.h"
 #include "../Exeptions/CapacityExceededException.h"
 #include "../Exeptions/DuplicateEntityException.h"
 #include "../Exeptions/EntityNotFoundException.h"
@@ -12,6 +13,7 @@ Storage::Storage(const QString& baseDir)
     : persistence(baseDir) {
     persistence.ensureStorageReady();
     loadDatabaseFromJson();
+    Logger::instance().info("Storage", QString("База данных загружена из %1").arg(baseDir));
 }
 
 unsigned int Storage::allocateId(unsigned int& counter) const {
@@ -35,11 +37,14 @@ void Storage::saveDatabaseToJson() const {
 }
 
 QString Storage::backupDatabase(const QString& backupRoot) const {
-    return persistence.backup({clients, masters, parts, orders}, counters, backupRoot);
+    const QString path = persistence.backup({clients, masters, parts, orders}, counters, backupRoot);
+    Logger::instance().action("Storage", QString("Создана резервная копия: %1").arg(path));
+    return path;
 }
 
 void Storage::restoreDatabase(const QString& backupFolder) {
     persistence.restore({clients, masters, parts, orders}, counters, backupFolder);
+    Logger::instance().action("Storage", QString("Восстановлена база данных из: %1").arg(backupFolder));
 }
 
 int Storage::countActiveOrders() const {
@@ -121,6 +126,7 @@ Client& Storage::addClient(const QString& name, const QString& phone, const QStr
     unsigned int newId = allocateId(counters.client);
     clients.add(Client(newId, InputValidator::sanitizeString(name), normalizedPhone, InputValidator::sanitizeString(note)));
     persistence.saveClients(clients);
+    Logger::instance().action("Client", QString("Добавлен клиент #%1 (%2)").arg(newId).arg(normalizedPhone));
     return *clients.findById(newId);
 }
 
@@ -143,6 +149,7 @@ void Storage::updateClientDetails(unsigned int clientId, const QString& name, co
     client->setPhone(normalizedPhone);
     client->setNote(InputValidator::sanitizeString(note));
     persistence.saveClients(clients);
+    Logger::instance().action("Client", QString("Обновлён клиент #%1").arg(clientId));
 }
 
 Master& Storage::addMaster(const QString& name, const QString& phone, const QString& specialization) {
@@ -163,6 +170,7 @@ Master& Storage::addMaster(const QString& name, const QString& phone, const QStr
     unsigned int newId = allocateId(counters.master);
     masters.add(Master(newId, InputValidator::sanitizeString(name), normalizedPhone, InputValidator::sanitizeString(specialization), 0));
     persistence.saveMasters(masters);
+    Logger::instance().action("Master", QString("Добавлен работник #%1 (%2)").arg(newId).arg(specialization));
     return *masters.findById(newId);
 }
 
@@ -216,6 +224,7 @@ void Storage::removeMaster(unsigned int masterId) {
     }
     masters.removeById(masterId);
     persistence.saveMasters(masters);
+    Logger::instance().action("Master", QString("Удалён работник #%1").arg(masterId));
 }
 
 SparePart& Storage::addPart(const QString& sku, const QString& name, int quantity, double price) {
@@ -237,6 +246,7 @@ SparePart& Storage::addPart(const QString& sku, const QString& name, int quantit
     unsigned int newId = allocateId(counters.part);
     parts.add(SparePart(newId, trimmedSku, InputValidator::sanitizeString(name), quantity, price));
     persistence.saveParts(parts);
+    Logger::instance().action("Warehouse", QString("Добавлена деталь #%1 [%2], кол-во: %3").arg(newId).arg(trimmedSku).arg(quantity));
     return *parts.findById(newId);
 }
 
@@ -247,6 +257,7 @@ void Storage::restockPart(unsigned int partId, int addCount) {
     }
     *part += addCount;
     persistence.saveParts(parts);
+    Logger::instance().action("Warehouse", QString("Пополнена деталь #%1 на +%2 шт.").arg(partId).arg(addCount));
 }
 
 void Storage::updatePartDetails(unsigned int partId, const QString& name, int quantity, double price) {
@@ -278,6 +289,7 @@ void Storage::removePart(unsigned int partId) {
     }
     parts.removeById(partId);
     persistence.saveParts(parts);
+    Logger::instance().action("Warehouse", QString("Удалена деталь #%1").arg(partId));
 }
 
 Order& Storage::addOrder(unsigned int clientId, unsigned int masterId, std::unique_ptr<Device> device, double laborCost) {
@@ -315,6 +327,7 @@ Order& Storage::addOrder(unsigned int clientId, unsigned int masterId, std::uniq
 
     persistence.saveMasters(masters);
     persistence.saveOrders(orders);
+    Logger::instance().action("Order", QString("Создан заказ #%1 (клиент #%2, мастер #%3)").arg(newId).arg(clientId).arg(assignedMaster->getId()));
     return *orders.findById(newId);
 }
 
@@ -326,6 +339,7 @@ void Storage::changeOrderStatus(unsigned int orderId, OrderStatus newStatus) {
     ensureOrderEditable(*order);
     bool wasActive = order->isActive();
     order->updateStatus(newStatus);
+    Logger::instance().action("Order", QString("Заказ #%1: статус изменён на %2").arg(orderId).arg(Order::statusToText(newStatus)));
 
     if (bool isNowActive = order->isActive(); wasActive && !isNowActive) {
         if (Master* master = masters.findById(order->getMasterId()); master != nullptr) {
@@ -360,6 +374,7 @@ void Storage::reservePartForOrder(unsigned int orderId, unsigned int partId, int
     order->reservePart(*part, count);
     persistence.saveParts(parts);
     persistence.saveOrders(orders);
+    Logger::instance().action("Order", QString("Заказ #%1: списана деталь #%2 (%3 шт.)").arg(orderId).arg(partId).arg(count));
 }
 
 void Storage::returnPartFromOrder(unsigned int orderId, unsigned int partId, int count) {
@@ -375,6 +390,7 @@ void Storage::returnPartFromOrder(unsigned int orderId, unsigned int partId, int
     order->returnPart(*part, count);
     persistence.saveParts(parts);
     persistence.saveOrders(orders);
+    Logger::instance().action("Order", QString("Заказ #%1: возвращена деталь #%2 (%3 шт.)").arg(orderId).arg(partId).arg(count));
 }
 
 void Storage::updateOrderLaborCost(unsigned int orderId, double newLaborCost) {
