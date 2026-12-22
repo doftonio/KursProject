@@ -608,56 +608,30 @@ QString QrCodeGenerator::normalizeScannerLayout(const QString& text) {
 }
 
 QChar QrCodeGenerator::mapKeyEventToAscii(int key, int nativeScanCode, bool shiftPressed, const QString& fallbackText) {
-    switch (nativeScanCode) {
-        case 0x02: return shiftPressed ? '!' : '1';
-        case 0x03: return shiftPressed ? '@' : '2';
-        case 0x04: return shiftPressed ? '#' : '3';
-        case 0x05: return shiftPressed ? '$' : '4';
-        case 0x06: return shiftPressed ? '%' : '5';
-        case 0x07: return shiftPressed ? '^' : '6';
-        case 0x08: return shiftPressed ? '&' : '7';
-        case 0x09: return shiftPressed ? '*' : '8';
-        case 0x0A: return shiftPressed ? '(' : '9';
-        case 0x0B: return shiftPressed ? ')' : '0';
-        case 0x0C: return shiftPressed ? '_' : '-';
-        case 0x0D: return shiftPressed ? '+' : '=';
-        case 0x10: return shiftPressed ? 'Q' : 'q';
-        case 0x11: return shiftPressed ? 'W' : 'w';
-        case 0x12: return shiftPressed ? 'E' : 'e';
-        case 0x13: return shiftPressed ? 'R' : 'r';
-        case 0x14: return shiftPressed ? 'T' : 't';
-        case 0x15: return shiftPressed ? 'Y' : 'y';
-        case 0x16: return shiftPressed ? 'U' : 'u';
-        case 0x17: return shiftPressed ? 'I' : 'i';
-        case 0x18: return shiftPressed ? 'O' : 'o';
-        case 0x19: return shiftPressed ? 'P' : 'p';
-        case 0x1A: return shiftPressed ? '{' : '[';
-        case 0x1B: return shiftPressed ? '}' : ']';
-        case 0x1E: return shiftPressed ? 'A' : 'a';
-        case 0x1F: return shiftPressed ? 'S' : 's';
-        case 0x20: return shiftPressed ? 'D' : 'd';
-        case 0x21: return shiftPressed ? 'F' : 'f';
-        case 0x22: return shiftPressed ? 'G' : 'g';
-        case 0x23: return shiftPressed ? 'H' : 'h';
-        case 0x24: return shiftPressed ? 'J' : 'j';
-        case 0x25: return shiftPressed ? 'K' : 'k';
-        case 0x26: return shiftPressed ? 'L' : 'l';
-        case 0x27: return shiftPressed ? ':' : ';';
-        case 0x28: return shiftPressed ? '"' : '\'';
-        case 0x29: return shiftPressed ? '~' : '`';
-        case 0x2B: return shiftPressed ? '|' : '\\';
-        case 0x2C: return shiftPressed ? 'Z' : 'z';
-        case 0x2D: return shiftPressed ? 'X' : 'x';
-        case 0x2E: return shiftPressed ? 'C' : 'c';
-        case 0x2F: return shiftPressed ? 'V' : 'v';
-        case 0x30: return shiftPressed ? 'B' : 'b';
-        case 0x31: return shiftPressed ? 'N' : 'n';
-        case 0x32: return shiftPressed ? 'M' : 'm';
-        case 0x33: return shiftPressed ? '<' : ',';
-        case 0x34: return shiftPressed ? '>' : '.';
-        case 0x35: return shiftPressed ? '?' : '/';
-        case 0x39: return ' ';
-        default: break;
+    struct ScanMap {
+        int code;
+        char normal;
+        char shifted;
+    };
+    static constexpr std::array<ScanMap, 48> kScanTable = {{
+        {0x02, '1', '!'}, {0x03, '2', '@'}, {0x04, '3', '#'}, {0x05, '4', '$'},
+        {0x06, '5', '%'}, {0x07, '6', '^'}, {0x08, '7', '&'}, {0x09, '8', '*'},
+        {0x0A, '9', '('}, {0x0B, '0', ')'}, {0x0C, '-', '_'}, {0x0D, '=', '+'},
+        {0x10, 'q', 'Q'}, {0x11, 'w', 'W'}, {0x12, 'e', 'E'}, {0x13, 'r', 'R'},
+        {0x14, 't', 'T'}, {0x15, 'y', 'Y'}, {0x16, 'u', 'U'}, {0x17, 'i', 'I'},
+        {0x18, 'o', 'O'}, {0x19, 'p', 'P'}, {0x1A, '[', '{'}, {0x1B, ']', '}'},
+        {0x1E, 'a', 'A'}, {0x1F, 's', 'S'}, {0x20, 'd', 'D'}, {0x21, 'f', 'F'},
+        {0x22, 'g', 'G'}, {0x23, 'h', 'H'}, {0x24, 'j', 'J'}, {0x25, 'k', 'K'},
+        {0x26, 'l', 'L'}, {0x27, ';', ':'}, {0x28, '\'', '"'}, {0x29, '`', '~'},
+        {0x2B, '\\', '|'}, {0x2C, 'z', 'Z'}, {0x2D, 'x', 'X'}, {0x2E, 'c', 'C'},
+        {0x2F, 'v', 'V'}, {0x30, 'b', 'B'}, {0x31, 'n', 'N'}, {0x32, 'm', 'M'},
+        {0x33, ',', '<'}, {0x34, '.', '>'}, {0x35, '/', '?'}, {0x39, ' ', ' '}
+    }};
+
+    if (const auto it = std::ranges::find_if(kScanTable,
+            [nativeScanCode](const ScanMap& entry) { return entry.code == nativeScanCode; });
+        it != kScanTable.end()) {
+        return QChar(shiftPressed ? it->shifted : it->normal);
     }
     if (key >= 0x20 && key <= 0x7E) {
         return QChar(key);

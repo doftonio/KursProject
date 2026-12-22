@@ -87,8 +87,7 @@ unsigned int QrScannerDialog::getFoundPartId() const {
 
 bool QrScannerDialog::eventFilter(QObject* watched, QEvent* event) {
     if (isVisible() && isActiveWindow() && event->type() == QEvent::KeyPress) {
-        const auto* keyEvent = static_cast<const QKeyEvent*>(event);
-        if (!keyEvent->isAutoRepeat()) {
+        if (const auto* keyEvent = static_cast<const QKeyEvent*>(event); !keyEvent->isAutoRepeat()) {
             handleKeyPress(keyEvent);
         }
         return true;
