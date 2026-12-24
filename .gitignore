@@ -56,7 +56,10 @@ cmake_install.cmake
 Makefile
 install_manifest.txt
 compile_commands.json
-
+CMakeLists.txt
+CMakeSettings.json
+RepairWorkshop.pro
+resources.qrc
 # Temporary files
 *.tmp
 *.log
